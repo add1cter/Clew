@@ -60,6 +60,7 @@ class AgentRuntime:
         self.settings = settings
         self.repository = repository
         self.store = AgentStore(repository)
+        self.quiz_generation_locks: dict[tuple[str, str], asyncio.Lock] = {}
         self.store.recover_interrupted()
         credential_account = ("desktop-" + hashlib.sha256(str(settings.db_path.resolve()).encode("utf-8")).hexdigest()[:32]
                               if settings.desktop_token else "connection")

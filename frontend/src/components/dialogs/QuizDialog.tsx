@@ -19,6 +19,7 @@ export function QuizDialog({
   setAnswers,
   loading,
   submitQuiz,
+  regenerateQuiz,
   copy,
 }: {
   session: TopicQuizSession | null;
@@ -32,8 +33,11 @@ export function QuizDialog({
   setAnswers: React.Dispatch<React.SetStateAction<Record<string, number>>>;
   loading: boolean;
   submitQuiz: () => Promise<void>;
+  regenerateQuiz?: () => Promise<void>;
   copy: AppCopy;
 }): React.JSX.Element | null {
+  const [confirmRegenerate, setConfirmRegenerate] = React.useState(false);
+  React.useEffect(() => { setConfirmRegenerate(false); }, [session?.session_id]);
   if (!session) return null;
 
   const answered = Object.keys(answers).length;
@@ -45,6 +49,13 @@ export function QuizDialog({
       closeButtonRef={closeButtonRef}
       title={copy.quiz.title}
       description={selectedTopic?.title ?? copy.quiz.selectedTopic}
+      meta={regenerateQuiz ? <div className="quizRegenerate">
+        {confirmRegenerate ? <><small>{copy.quiz.regenerateConfirm}</small>
+          <button className="uiButton" disabled={loading} type="button" onClick={() => void regenerateQuiz().then(() => setConfirmRegenerate(false))}>
+            {loading ? copy.quiz.regenerating : copy.quiz.regenerateAccept}</button>
+          <button className="uiButton" disabled={loading} type="button" onClick={() => setConfirmRegenerate(false)}>{copy.quiz.keepQuestions}</button></>
+          : <button className="studyReferenceInline" disabled={loading} type="button" onClick={() => setConfirmRegenerate(true)}>{copy.quiz.regenerate}</button>}
+      </div> : undefined}
       closeLabel={copy.quiz.closeQuiz}
       onClose={closeModal}
       size="lg"

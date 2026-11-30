@@ -1,17 +1,21 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 from html import escape
 import json
 import mimetypes
 from pathlib import Path
 import posixpath
 import threading
+import re
+import tempfile
+from uuid import uuid4
 from urllib.parse import unquote, urlsplit
 import xml.etree.ElementTree as ET
 import zipfile
 
-from pypdf import PdfReader
+from pypdf import PdfReader, PdfWriter
 from pypdf.errors import PdfReadError
 
 BOOK_ERRORS = (ValueError, KeyError, StopIteration, ET.ParseError, zipfile.BadZipFile, PdfReadError)
@@ -66,6 +70,43 @@ class TextbookLibrary:
         if path.suffix.lower() == ".pdf":
             return {**info, "page_count": len(PdfReader(path).pages), "file_size": path.stat().st_size}
         return {**info, "chapters": self.epub_info(path)}
+
+    def pdf_excerpt(self, book_id: str, page: int) -> dict:
+        """A reading copy starts at the requested physical PDF page, independent of reader flags."""
+        path = self.path(book_id)
+        if path.suffix.lower() != ".pdf":
+            raise ValueError("This textbook is not a PDF.")
+        reader = PdfReader(path)
+        if type(page) is not int or not 1 <= page <= len(reader.pages):
+            raise ValueError("The requested PDF page is outside this textbook.")
+        end = min(page + 4, len(reader.pages))
+        stat = path.stat()
+        digest = hashlib.sha256(f"{path.resolve()}:{stat.st_mtime_ns}:{stat.st_size}:{page}:{end}".encode()).hexdigest()[:16]
+        title = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", self.bindings()[book_id]["title"])[:65].rstrip(". ")
+        # A fresh file identity prevents a default reader restoring a previous
+        # position instead of showing the first (requested) page of this copy.
+        open_id = uuid4().hex
+        name = f"Clew-{title}-PDF{page}-{end}-{digest}-{open_id[:8]}.pdf"
+        directory = self.file.parent / "textbook-excerpts"
+        directory.mkdir(parents=True, exist_ok=True)
+        target = directory / name
+        with _lock:
+            if not target.is_file():
+                writer = PdfWriter()
+                for index in range(page - 1, end):
+                    writer.add_page(reader.pages[index])
+                writer.set_page_label(0, end - page, style="/D", start=page)
+                writer.add_metadata({"/Title": f"{title} · Original PDF {page}–{end}", "/ClewOpenId": open_id})
+                writer.generate_file_identifiers()
+                temporary = None
+                try:
+                    with tempfile.NamedTemporaryFile(dir=directory, suffix=".tmp", delete=False) as stream:
+                        temporary = Path(stream.name)
+                        writer.write(stream)
+                    temporary.replace(target)
+                finally:
+                    if temporary and temporary.exists(): temporary.unlink()
+        return {"file_name": name, "page_start": page, "page_end": end, "excerpt": True}
 
     @staticmethod
     def read_entry(archive: zipfile.ZipFile, name: str) -> bytes:

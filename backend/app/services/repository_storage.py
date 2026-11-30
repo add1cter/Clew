@@ -56,6 +56,20 @@ def init_repository_storage(conn: sqlite3.Connection) -> None:
         )
         """
     )
+    conn.execute("""CREATE TABLE IF NOT EXISTS quiz_question_banks (
+        graph_id TEXT NOT NULL, topic_id TEXT NOT NULL, language TEXT NOT NULL,
+        question_count INTEGER NOT NULL, created_at TEXT NOT NULL, payload_json TEXT NOT NULL,
+        PRIMARY KEY(graph_id, topic_id, language, question_count))""")
+    # Existing, unsubmitted quizzes already contain the private answer key. Preserve
+    # those questions before the one-use attempt session is consumed.
+    conn.execute("""INSERT INTO quiz_question_banks
+        (graph_id,topic_id,language,question_count,created_at,payload_json)
+        SELECT graph_id,topic_id,COALESCE(json_extract(payload_json,'$.language'),'en'),
+            json_extract(payload_json,'$.question_count'),created_at,payload_json
+        FROM quiz_sessions WHERE 1 ORDER BY created_at
+        ON CONFLICT(graph_id,topic_id,language,question_count) DO UPDATE SET
+            created_at=excluded.created_at,payload_json=excluded.payload_json
+        WHERE excluded.created_at > quiz_question_banks.created_at""")
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS chat_messages (
@@ -174,6 +188,7 @@ def purge_graph_runtime_state(conn: sqlite3.Connection, graph_id: str) -> None:
     conn.execute("DELETE FROM chat_messages WHERE graph_id = ?", (graph_id,))
     conn.execute("DELETE FROM chat_sessions WHERE graph_id = ?", (graph_id,))
     conn.execute("DELETE FROM quiz_sessions WHERE graph_id = ?", (graph_id,))
+    conn.execute("DELETE FROM quiz_question_banks WHERE graph_id = ?", (graph_id,))
 
 
 def snapshot_workspace_document(workspace: WorkspaceDocument) -> WorkspaceDocument:

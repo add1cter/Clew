@@ -57,6 +57,25 @@ class TextbookApiTests(unittest.TestCase):
         library.bind("medical", self.root / "moved.pdf", "Book")
         self.assertEqual(self.client.get("/api/v1/textbooks/medical").status_code, 200)
 
+    def test_reading_copy_starts_at_the_requested_original_page_and_preserves_source(self):
+        from pypdf import PdfReader
+        original = self.pdf.read_bytes()
+        library = TextbookLibrary(self.root)
+        library.bind("medical", self.pdf, "医学统计学")
+        response = self.client.post("/api/v1/textbooks/medical/excerpt", json={"page": 2})
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        self.assertEqual((result["page_start"], result["page_end"]), (2, 3))
+        copy = PdfReader(self.root / "textbook-excerpts" / result["file_name"])
+        self.assertEqual(len(copy.pages), 2)
+        self.assertEqual(copy.page_labels, ["2", "3"])
+        self.assertEqual(self.pdf.read_bytes(), original)
+        reopened = self.client.post("/api/v1/textbooks/medical/excerpt", json={"page": 2}).json()
+        self.assertNotEqual(reopened["file_name"], result["file_name"])
+        self.assertEqual(reopened["page_start"], 2)
+        self.assertEqual(self.client.post("/api/v1/textbooks/medical/excerpt", json={"page": 4}).status_code, 400)
+        self.assertEqual(self.client.post("/api/v1/textbooks/medical/excerpt", json={"page": True}).status_code, 422)
+
     def test_epub_only_reads_manifest_chapters_and_strips_active_content(self):
         book = self.root / "English.epub"
         epub(book)

@@ -166,7 +166,7 @@ class GraphRepository:
             )
             return int(cursor.lastrowid)
 
-    def save_quiz_session(self, session: TopicQuizSession) -> None:
+    def save_quiz_session(self, session: TopicQuizSession, *, cache_questions: bool = True) -> None:
         with self._connect() as conn:
             conn.execute(
                 """
@@ -181,6 +181,25 @@ class GraphRepository:
                     session.model_dump_json(),
                 ),
             )
+            if cache_questions:
+                conn.execute("""INSERT INTO quiz_question_banks
+                    (graph_id,topic_id,language,question_count,created_at,payload_json) VALUES (?,?,?,?,?,?)
+                    ON CONFLICT(graph_id,topic_id,language,question_count) DO UPDATE SET
+                    created_at=excluded.created_at,payload_json=excluded.payload_json""",
+                    (session.graph_id,session.topic_id,session.language,session.question_count,
+                     session.created_at.isoformat(),session.model_dump_json()))
+
+    def cached_quiz_questions(self, graph_id: str, topic_id: str, language: str, count: int) -> TopicQuizSession | None:
+        with self._connect() as conn:
+            row = conn.execute("""SELECT payload_json FROM quiz_question_banks
+                WHERE graph_id=? AND topic_id=? AND language=? AND question_count=?""",
+                (graph_id, topic_id, language, count)).fetchone()
+        return TopicQuizSession.model_validate_json(row["payload_json"]) if row else None
+
+    def discard_other_quiz_sessions(self, graph_id: str, topic_id: str, keep_session_id: str) -> None:
+        with self._connect() as conn:
+            conn.execute("DELETE FROM quiz_sessions WHERE graph_id=? AND topic_id=? AND session_id<>?",
+                         (graph_id, topic_id, keep_session_id))
 
     def quiz_session(self, session_id: str) -> TopicQuizSession:
         with self._connect() as conn:

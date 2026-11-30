@@ -186,6 +186,7 @@ class QuizQuestionReview(BaseModel):
 class QuizStartRequest(BaseModel):
     question_count: int | None = Field(default=None, ge=6, le=12)
     model: str | None = Field(default=None, min_length=1)
+    regenerate: bool = False
 
 
 class QuizStartResponse(BaseModel):

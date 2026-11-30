@@ -113,6 +113,7 @@ type AppDialogsProps = {
   setQuizAnswers: StateSetter<Record<string, number>>;
   quizLoading: boolean;
   submitQuiz: () => Promise<void>;
+  regenerateQuiz?: () => Promise<void>;
 };
 
 export function AppDialogs(props: AppDialogsProps): React.JSX.Element {
@@ -205,6 +206,7 @@ export function AppDialogs(props: AppDialogsProps): React.JSX.Element {
     setQuizAnswers,
     quizLoading,
     submitQuiz,
+    regenerateQuiz,
   } = props;
 
   const obsidianIssues = obsidianImportPreview?.issues ?? [];
@@ -362,6 +364,7 @@ export function AppDialogs(props: AppDialogsProps): React.JSX.Element {
         setAnswers={setQuizAnswers}
         loading={quizLoading}
         submitQuiz={submitQuiz}
+        regenerateQuiz={regenerateQuiz}
         copy={copy}
       />
     </>

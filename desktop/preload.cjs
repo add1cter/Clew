@@ -8,6 +8,6 @@ contextBridge.exposeInMainWorld('clewDesktop', Object.freeze({
   setLocale: locale => ipcRenderer.invoke('clew:set-locale', locale),
   openExternal: url => ipcRenderer.invoke('clew:open-external', url),
   chooseTextbook: () => ipcRenderer.invoke('clew:choose-textbook'),
-  openTextbook: bookId => ipcRenderer.invoke('clew:open-textbook', bookId),
+  openTextbook: (bookId, pdfPage) => ipcRenderer.invoke('clew:open-textbook', bookId, pdfPage),
   exportObsidian: exportPackage => ipcRenderer.invoke('clew:export-obsidian', exportPackage)
 }));

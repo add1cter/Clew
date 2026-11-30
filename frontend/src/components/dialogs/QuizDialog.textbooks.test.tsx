@@ -12,12 +12,12 @@ vi.mock("../textbooks/TextbookReader", () => ({ default: ({ reference, onClose }
 const ref = { id: "t-test", book_id: "medical", book_title: "医学统计学", section_title: "t 检验", pdf_page: 68 };
 const topic = { id: "means", title: "均数比较", metadata: { study_references: [ref] } } as unknown as Topic;
 const session = { session_id: "test", generator: "test", questions: [{ id: "q1", prompt: "请选择合适的方法", choices: ["甲", "乙", "丙", "丁"], explanation: "", topic_reference_fallback: false }] } as TopicQuizSession;
-function Harness({ review = false }: { review?: boolean }) {
+function Harness({ review = false, regenerate }: { review?: boolean; regenerate?: () => Promise<void> }) {
   const [answers, setAnswers] = useState<Record<string, number>>({});
   return <QuizDialog session={session} selectedTopic={topic} modalRef={createRef()} closeButtonRef={createRef()} closeModal={() => {}}
     error={null} reviews={review ? [{ question_id: "q1", prompt: "请选择合适的方法", was_correct: false,
       selected_choice: "甲", correct_choice: "乙", explanation: "根据是否配对选择", study_references: [ref], topic_reference_fallback: false }] : null}
-    answers={answers} setAnswers={setAnswers} loading={false} submitQuiz={async () => {}} copy={APP_COPY_ZH_CN}/>;
+    answers={answers} setAnswers={setAnswers} loading={false} submitQuiz={async () => {}} regenerateQuiz={regenerate} copy={APP_COPY_ZH_CN}/>;
 }
 let root: Root;
 let host: HTMLDivElement;
@@ -37,16 +37,16 @@ it("opens the topic book for a cached question and returns without losing the se
   expect(host.querySelector('.quizChoice[aria-pressed="true"]')?.textContent).toBe("甲");
 });
 it("opens the default reader with the bound book id and keeps the quiz compact", async () => {
-  const openTextbook = vi.fn().mockResolvedValue(undefined);
+  const openTextbook = vi.fn().mockResolvedValue({ excerpt: true, page_start: 68, page_end: 72 });
   window.clewDesktop = { openTextbook } as unknown as NonNullable<typeof window.clewDesktop>;
   act(() => root.render(<Harness/>));
   act(() => host.querySelector<HTMLButtonElement>(".quizChoice")!.click());
   act(() => host.querySelector("summary")!.click());
   await act(async () => host.querySelector<HTMLButtonElement>(".studyReferenceButton")!.click());
-  expect(openTextbook).toHaveBeenCalledWith("medical");
+  expect(openTextbook).toHaveBeenCalledWith("medical", 68);
   expect(host.querySelector('[data-testid="reader"]')).toBeNull();
   expect(host.querySelector("details")?.open).toBe(false);
-  expect(host.textContent).toContain("已在默认阅读器打开 · PDF 页码 68");
+  expect(host.textContent).toContain("已从目标页打开教材选页 · PDF 68–72");
   expect(host.querySelector('.quizChoice[aria-pressed="true"]')?.textContent).toBe("甲");
 });
 it("shows the precise question reference next to an incorrect answer's explanation", () => {
@@ -54,4 +54,16 @@ it("shows the precise question reference next to an incorrect answer's explanati
   expect(host.textContent).toContain("根据是否配对选择");
   expect(host.textContent).toContain("本题知识点");
   expect(host.querySelector(".studyReferenceButton")?.textContent).toContain("t 检验");
+});
+it("requires an explicit confirmation before replacing saved questions", async () => {
+  const regenerate = vi.fn().mockResolvedValue(undefined);
+  act(() => root.render(<Harness regenerate={regenerate}/>));
+  const button = (text: string) => Array.from(host.querySelectorAll("button")).find(item => item.textContent === text)!;
+  act(() => button("重新出题").click());
+  expect(regenerate).not.toHaveBeenCalled();
+  act(() => button("保留原题").click());
+  expect(regenerate).not.toHaveBeenCalled();
+  act(() => button("重新出题").click());
+  await act(async () => button("确认重新出题").click());
+  expect(regenerate).toHaveBeenCalledOnce();
 });

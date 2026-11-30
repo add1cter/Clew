@@ -72,6 +72,19 @@ async function start() {
   return { request };
 }
 
+it("requests cached questions by default and keeps the current answers when manual regeneration fails", async () => {
+  network.fetch.mockResolvedValueOnce(json({ session: quiz() }));
+  const opened = await start();
+  await act(async () => opened.request);
+  expect(JSON.parse(network.fetch.mock.calls.at(-1)![1].body).regenerate).toBe(false);
+  await act(async () => dialogs.setQuizAnswers({ q1: 0 }));
+  network.fetch.mockRejectedValueOnce(new Error("generation unavailable"));
+  await act(async () => dialogs.regenerateQuiz!());
+  expect(JSON.parse(network.fetch.mock.calls.at(-1)![1].body).regenerate).toBe(true);
+  expect(dialogs.quizSession?.session_id).toBe("test");
+  expect(dialogs.quizAnswers).toEqual({ q1: 0 });
+});
+
 it("does not open a delayed quiz after selecting another topic", async () => {
   const pending = deferred();
   network.fetch.mockImplementationOnce(() => pending.promise);

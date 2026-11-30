@@ -10,7 +10,7 @@ export interface ClewDesktop {
   setLocale(locale: AppLocale): Promise<void>;
   openExternal(url: string): Promise<void>;
   chooseTextbook?(): Promise<string | null>;
-  openTextbook?(bookId: string): Promise<void>;
+  openTextbook?(bookId: string, pdfPage?: number): Promise<{ excerpt: boolean; page_start?: number; page_end?: number } | void>;
   exportObsidian(exportPackage: ObsidianGraphExportPackagePayload): Promise<boolean>;
 }
 

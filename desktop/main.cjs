@@ -8,7 +8,7 @@ const { createLogger, redact } = require('./logging.cjs');
 const { checkLatestRelease } = require('./updates.cjs');
 const { DESKTOP_COPY, localeFromSystem, readLocale, saveLocale } = require('./locale.cjs');
 const { validateExport, writeExport, nativeCommit } = require('./export.cjs');
-const { boundTextbookPath } = require('./textbooks.cjs');
+const { boundTextbookPath, textbookExcerptPath } = require('./textbooks.cjs');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'clew', privileges: {
   standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true
@@ -79,11 +79,25 @@ async function start() {
     });
     return choice.canceled ? null : choice.filePaths[0] ?? null;
   });
-  ipcMain.handle('clew:open-textbook', async (event, bookId) => {
+  ipcMain.handle('clew:open-textbook', async (event, bookId, pdfPage) => {
     if (!trustedFrame(event, mainWindow?.webContents)) throw new Error('Untrusted window.');
-    const file = boundTextbookPath(path.join(userData, 'data'), bookId);
+    const dataDir = path.join(userData, 'data');
+    let file = boundTextbookPath(dataDir, bookId);
+    let result = { excerpt: false };
+    if (pdfPage !== undefined && pdfPage !== null) {
+      if (!Number.isSafeInteger(pdfPage) || pdfPage < 1 || pdfPage > 100000 || path.extname(file).toLowerCase() !== '.pdf') throw new Error('Invalid PDF page.');
+      const response = await fetchBackend(`${connection.apiBase}/api/v1/textbooks/${encodeURIComponent(bookId)}/excerpt`, {
+        method: 'POST', headers: { 'X-Clew-Session': connection.sessionToken, Origin: 'clew://app', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ page: pdfPage }), redirect: 'error'
+      });
+      if (!response.ok) throw new Error('Cannot prepare the requested textbook page.');
+      result = await response.json();
+      if (!result.excerpt || result.page_start !== pdfPage) throw new Error('The textbook page could not be verified.');
+      file = textbookExcerptPath(dataDir, result.file_name);
+    }
     const error = await shell.openPath(file);
     if (error) throw new Error(error);
+    return result;
   });
   ipcMain.handle('clew:get-locale', event => {
     if (!trustedFrame(event, mainWindow?.webContents)) throw new Error('Untrusted window.');

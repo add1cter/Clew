@@ -168,7 +168,7 @@ export const APP_COPY = {
     failedCount: (count: number) => `×${count} failed`,
     blockedBy: "Blocked by:",
     closePrerequisitesFirst: "Close prerequisites first",
-    generatingQuiz: "Generating...",
+    generatingQuiz: "Opening quiz...",
     startClosureQuiz: "Start closure quiz",
     markAsFinished: "Mark as finished",
     markingAsFinished: "Marking...",
@@ -447,7 +447,12 @@ export const APP_COPY = {
     placeholderDescription: (title: string) => `Placeholder created from unresolved Obsidian link: ${title}`,
   },
   quiz: {
+    regenerate: "Generate new questions", regenerating: "Generating new questions…",
+    regenerateConfirm: "Replace this quiz and clear selected answers?",
+    regenerateAccept: "Replace questions", keepQuestions: "Keep current questions",
     textbook: {
+      original: "Open original book", excerptOpened: "Opened reading pages at the requested page",
+      restartForPages: "Restart Clew to enable exact-page opening.",
       external: "Open externally", inline: "Read here", linkedFiles: "Textbook links",
       opened: "Opened in your default reader", relinkHelp: "Read here / link file",
       view: "Read textbook", topicReading: "Topic reading", questionReading: "Question reading",

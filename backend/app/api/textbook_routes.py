@@ -20,6 +20,10 @@ class BookBinding(BaseModel):
     title: str = Field(min_length=1, max_length=300)
 
 
+class PdfExcerptRequest(BaseModel):
+    page: int = Field(ge=1, le=100000, strict=True)
+
+
 def checked_id(book_id: str):
     import re
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", book_id):
@@ -56,6 +60,17 @@ def pdf(book_id: str, books: TextbookLibrary = Depends(library)):
         return FileResponse(path, media_type="application/pdf", content_disposition_type="inline")
     except FileNotFoundError as exc:
         raise HTTPException(404, str(exc)) from exc
+
+
+@router.post("/{book_id}/excerpt")
+def excerpt(book_id: str, request: PdfExcerptRequest, books: TextbookLibrary = Depends(library)):
+    checked_id(book_id)
+    try:
+        return books.pdf_excerpt(book_id, request.page)
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except BOOK_ERRORS as exc:
+        raise HTTPException(400, "Cannot create reading pages. Check the original PDF page and book edition.") from exc
 
 
 @router.get("/{book_id}/chapter")

@@ -969,18 +969,20 @@ export default function WorkspaceApp({ chatgpt, ...preference }: { chatgpt: Chat
     }
   }
 
-  async function startQuiz(): Promise<void> {
+  async function startQuiz(regenerate = false): Promise<void> {
     if (!activeGraph || !selectedTopic) return;
+    const graphId = regenerate && quizSession ? quizSession.graph_id : activeGraph.graph_id;
+    const topicId = regenerate && quizSession ? quizSession.topic_id : selectedTopic.id;
     const requestId = ++quizRequestRef.current;
     setQuizLoading(true);
     setQuizError(null);
     setQuizSuccess(null);
-    setQuizReviews(null);
+    if (!regenerate) setQuizReviews(null);
     try {
-      const response = await apiFetch(`${API_BASE}/api/v1/graphs/${activeGraph.graph_id}/topics/${selectedTopic.id}/quiz/start`, {
+      const response = await apiFetch(`${API_BASE}/api/v1/graphs/${graphId}/topics/${topicId}/quiz/start`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: data?.workspace.config.default_model ?? null }),
+        body: JSON.stringify({ model: data?.workspace.config.default_model ?? null, regenerate }),
       });
       if (!response.ok) {
         throw new Error(await readErrorMessage(response, copy.errors.startQuiz));
@@ -989,6 +991,7 @@ export default function WorkspaceApp({ chatgpt, ...preference }: { chatgpt: Chat
       if (requestId !== quizRequestRef.current) return;
       setQuizSession(payload.session);
       setQuizAnswers({});
+      setQuizReviews(null);
     } catch (quizLoadError) {
       if (requestId !== quizRequestRef.current) return;
       setQuizError(copy.errors.request(copy.errors.startQuiz, quizLoadError instanceof Error ? quizLoadError.message : ""));
@@ -1512,6 +1515,7 @@ export default function WorkspaceApp({ chatgpt, ...preference }: { chatgpt: Chat
         setQuizAnswers={setQuizAnswers}
         quizLoading={quizLoading}
         submitQuiz={submitQuiz}
+        regenerateQuiz={() => startQuiz(true)}
       />
     </div>
   );

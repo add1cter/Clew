@@ -170,7 +170,7 @@ export const APP_COPY_ZH_CN = {
     failedCount: (count) => `${count} 次未通过`,
     blockedBy: "待完成的先修主题：",
     closePrerequisitesFirst: "请先完成先修主题",
-    generatingQuiz: "正在生成…",
+    generatingQuiz: "正在打开测验…",
     startClosureQuiz: "开始主题测验",
     markAsFinished: "标记为已完成",
     markingAsFinished: "正在标记…",
@@ -449,7 +449,12 @@ export const APP_COPY_ZH_CN = {
     placeholderDescription: (title) => `由指向缺失笔记「${title}」的 Obsidian 链接生成的占位主题。`,
   },
   quiz: {
+    regenerate: "重新出题", regenerating: "正在重新出题…",
+    regenerateConfirm: "替换当前题目并清空已选答案？",
+    regenerateAccept: "确认重新出题", keepQuestions: "保留原题",
     textbook: {
+      original: "打开原书", excerptOpened: "已从目标页打开教材选页",
+      restartForPages: "请重启 Clew，启用准确页码打开。",
       external: "外部打开", inline: "题内阅读", linkedFiles: "教材链接",
       opened: "已在默认阅读器打开", relinkHelp: "题内阅读／关联文件",
       view: "查看教材", topicReading: "本主题教材", questionReading: "本题知识点",

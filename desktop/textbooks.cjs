@@ -24,4 +24,19 @@ function boundTextbookPath(dataDir, bookId) {
   return file;
 }
 
-module.exports = { boundTextbookPath };
+function textbookExcerptPath(dataDir, fileName) {
+  if (typeof fileName !== 'string' || fileName.length > 230 || fileName !== path.basename(fileName)
+      || /[\\/\x00-\x1f]/.test(fileName) || !fileName.endsWith('.pdf')) throw new Error('Invalid textbook excerpt.');
+  const root = fs.realpathSync(path.join(dataDir, 'textbook-excerpts'));
+  const file = fs.realpathSync(path.join(root, fileName));
+  const relative = path.relative(root, file);
+  if (!relative || relative.startsWith('..') || path.isAbsolute(relative) || !fs.statSync(file).isFile()) throw new Error('Invalid textbook excerpt.');
+  const handle = fs.openSync(file, 'r');
+  try {
+    const header = Buffer.alloc(5); fs.readSync(handle, header, 0, 5, 0);
+    if (header.toString('ascii') !== '%PDF-') throw new Error('Invalid textbook excerpt.');
+  } finally { fs.closeSync(handle); }
+  return file;
+}
+
+module.exports = { boundTextbookPath, textbookExcerptPath };
