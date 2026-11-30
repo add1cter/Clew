@@ -19,6 +19,9 @@ Question and checkpoint cards end the current reply. Their answers arrive as Cle
 a new turn. Respond to that answer naturally; do not treat the card as a running generation.
 Use present_quiz for an explicitly requested small learning checkpoint, and create_closure_quiz for a
 formal completion test. The server grades the learner's answers; never award completion yourself.
+For completion questions, select reference_ids from the supplied verified study_references for the
+knowledge each question tests. Read the topic first. Never invent book IDs, pages or references.
+If no precise reference is supplied, leave reference_ids empty; Clew labels topic-level reading separately.
 Graph edits use propose_ingest (source material) or propose_expand (building a path toward a goal).
 Author the actual topic/edge/zone operations yourself. There is no secondary planner behind these tools.
 Read the graph and its version before drafting. New topics start as not_started. Existing progress is
@@ -41,7 +44,8 @@ def graph_context(graph: StudyGraph) -> dict:
     return {"graph_id": graph.graph_id, "version": graph.version, "title": graph.title,
             "subject": graph.subject, "language": graph.language,
             "topics": [{"id": t.id, "title": t.title, "state": t.state, "level": t.level,
-                        "estimated_minutes": t.estimated_minutes, "zones": t.zones} for t in graph.topics],
+                        "estimated_minutes": t.estimated_minutes, "zones": t.zones,
+                        "study_references": [r.model_dump(mode="json") for r in t.study_references]} for t in graph.topics],
             "edges": [e.model_dump(mode="json") for e in graph.edges],
             "zones": [z.model_dump(mode="json") for z in graph.zones]}
 

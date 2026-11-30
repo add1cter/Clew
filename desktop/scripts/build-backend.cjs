@@ -22,7 +22,7 @@ execFileSync(python, ['-m', 'PyInstaller', '--noconfirm', '--clean', '--onedir',
   '--distpath', path.join(root, 'desktop/build/backend'), '--workpath', path.join(root, 'desktop/build/pyinstaller'),
   '--specpath', path.join(root, 'desktop/build'), '--paths', path.join(root, 'backend'),
   '--add-data', `${path.join(root, 'contracts')}${path.delimiter}contracts`,
-  '--collect-all', 'keyring', '--collect-all', 'jaraco', '--collect-all', 'uvicorn',
+  '--collect-all', 'keyring', '--collect-all', 'jaraco', '--collect-all', 'uvicorn', '--collect-all', 'pypdf',
   '--copy-metadata', 'keyring', '--copy-metadata', 'clew-backend',
   path.join(root, 'backend/desktop_entry.py')], { cwd: root, stdio: 'inherit' });
 execFileSync(python, ['-m', 'PyInstaller', '--noconfirm', '--clean', '--onefile', '--name', 'ClewExportCommit',

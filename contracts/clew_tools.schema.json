@@ -794,6 +794,15 @@
               "default": "",
               "title": "Explanation",
               "type": "string"
+            },
+            "reference_ids": {
+              "description": "IDs from the supplied study_references that teach this question. Use existing IDs only; never invent pages or references. Leave empty if no precise reference is known.",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 8,
+              "title": "Reference Ids",
+              "type": "array"
             }
           },
           "required": [

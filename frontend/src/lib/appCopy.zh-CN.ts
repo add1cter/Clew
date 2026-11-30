@@ -268,6 +268,7 @@ export const APP_COPY_ZH_CN = {
     snapshotLabel: (id) => `快照 ${id}`,
     snapshotSources: {
       "local.progress.apply": "本地插件学习进度",
+      "textbook.references.update": "已关联教材位置",
       seed: "已创建工作区",
       rollback: "已恢复快照",
       "proposal.apply": "已应用提案",
@@ -448,6 +449,17 @@ export const APP_COPY_ZH_CN = {
     placeholderDescription: (title) => `由指向缺失笔记「${title}」的 Obsidian 链接生成的占位主题。`,
   },
   quiz: {
+    textbook: {
+      external: "外部打开", inline: "题内阅读", linkedFiles: "教材链接",
+      opened: "已在默认阅读器打开", relinkHelp: "题内阅读／关联文件",
+      view: "查看教材", topicReading: "本主题教材", questionReading: "本题知识点",
+      close: "返回题目", loading: "正在打开教材…", linkFile: "关联教材文件", relink: "更换文件",
+      unavailable: "关联这本教材在电脑上的 PDF 或 EPUB 文件后即可阅读。",
+      desktopOnly: "请在 Clew 桌面版中选择教材文件。",
+      previous: "上一页", next: "下一页", page: "PDF 页码", zoom: "缩放",
+      chapter: "章节", error: "无法打开教材", invalidPage: "引用页码超出此 PDF，请检查教材版本是否一致。",
+      epubNote: "EPUB 按章节定位，没有固定页码。",
+    },
     title: "主题测验",
     selectedTopic: "当前主题",
     closeQuiz: "关闭测验",

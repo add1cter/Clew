@@ -341,6 +341,8 @@ async def start_topic_quiz(
             session = await runtime.generate_closure_quiz(
                 graph_id, topic_id, question_count, request.model,
             )
+        from app.services.quiz_service import QuizService
+        session = session.model_copy(update={"questions": QuizService.attach_references(graph, topic_id, session.questions)})
         return QuizStartResponse(session=public_quiz(session)).model_dump(mode="json")
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="Graph or topic not found") from exc

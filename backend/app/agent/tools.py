@@ -62,6 +62,7 @@ async def execute_tool(runtime: AgentRuntime, run: AgentRun, tool: str, call_id:
             if topic is None:
                 raise ValueError("Topic not found in this conversation's graph.")
             result = {"graph_version": graph.version, "topic": topic.model_dump(mode="json"),
+                      "study_references": [ref.model_dump(mode="json") for ref in topic.study_references],
                       "closure": QuizService(runtime.settings, require_prerequisites=runtime.repository.current().workspace.config.require_prerequisite_closure_for_completion).build_closure_status(graph, topic.id).model_dump(mode="json")}
         elif tool in {"propose_ingest", "propose_expand"}:
             assert isinstance(parsed, ProposalDraft)
@@ -90,7 +91,7 @@ async def execute_tool(runtime: AgentRuntime, run: AgentRun, tool: str, call_id:
             config = runtime.repository.current().workspace.config
             count = run.quiz_count or config.quiz_question_count
             questions = [QuizQuestion(id=f"{call_id}-{index}", prompt=q.prompt, choices=q.choices,
-                         correct_choice_index=q.correct_choice_index, explanation=q.explanation)
+                         correct_choice_index=q.correct_choice_index, explanation=q.explanation, reference_ids=q.reference_ids)
                          for index, q in enumerate(parsed.questions)]
             session = QuizService(runtime.settings, require_prerequisites=config.require_prerequisite_closure_for_completion).start_session(graph, parsed.topic_id, count, questions=questions, generator=run.model)
             session.session_id = f"quiz-{call_id}"

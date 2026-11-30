@@ -16,6 +16,11 @@ export type ResourceLink = {
   kind: string;
 };
 
+export type StudyReference = {
+  id: string; book_id: string; book_title: string; section_title: string;
+  pdf_page?: number | null; epub_href?: string | null;
+};
+
 export type Artifact = {
   id: string;
   title: string;
@@ -37,6 +42,7 @@ export type Topic = {
   resources: ResourceLink[];
   artifacts: Artifact[];
   metadata?: Record<string, unknown>;
+  study_references?: StudyReference[];
 };
 
 export type QuizAttempt = {
@@ -102,6 +108,8 @@ export type TopicQuizSession = {
     prompt: string;
     choices: string[];
     explanation: string;
+    study_references?: StudyReference[];
+    topic_reference_fallback?: boolean;
   }>;
 };
 
@@ -112,6 +120,8 @@ export type QuizQuestionReview = {
   correct_choice: string;
   was_correct: boolean;
   explanation: string;
+  study_references?: StudyReference[];
+  topic_reference_fallback?: boolean;
 };
 
 export type QuizStartResponse = {

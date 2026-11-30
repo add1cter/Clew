@@ -77,6 +77,7 @@ class QuizService:
             detail = ", ".join(blocked_titles[:6]) or "open prerequisites"
             raise ValueError(f"close prerequisite topics first: {detail}")
         questions = self._validate_ai_questions(questions, question_count)
+        questions = self.attach_references(graph, topic_id, questions)
         return TopicQuizSession(
             session_id=f"quiz_{uuid4().hex[:12]}",
             graph_id=graph.graph_id,
@@ -102,7 +103,8 @@ class QuizService:
             raise ValueError("Quiz answers must reference this test's questions and valid choices.")
         correct_count = 0
         reviews: list[QuizQuestionReview] = []
-        for question in session.questions:
+        questions = self.attach_references(graph, session.topic_id, session.questions)
+        for question in questions:
             selected_index = answers.get(question.id)
             was_correct = selected_index == question.correct_choice_index
             if was_correct:
@@ -115,6 +117,8 @@ class QuizService:
                     correct_choice=question.choices[question.correct_choice_index],
                     was_correct=was_correct,
                     explanation=question.explanation,
+                    study_references=question.study_references,
+                    topic_reference_fallback=question.topic_reference_fallback,
                 )
             )
         score = correct_count / max(1, len(session.questions))
@@ -135,6 +139,32 @@ class QuizService:
             fail_count=previous_fails + (0 if passed else 1),
         )
         return attempt, closure, awarded_state, reviews
+
+    @staticmethod
+    def attach_references(graph: StudyGraph, topic_id: str, questions: list[QuizQuestion]) -> list[QuizQuestion]:
+        references = {}
+        for topic in graph.topics:
+            for ref in topic.study_references:
+                if ref.id in references and references[ref.id] != ref:
+                    raise ValueError("Textbook reference IDs must identify one unique location.")
+                references[ref.id] = ref
+        fallback = next((topic.study_references for topic in graph.topics if topic.id == topic_id), [])
+        result = []
+        for question in questions:
+            question = question.model_copy(deep=True)
+            if question.study_references:
+                result.append(question)
+                continue
+            if question.reference_ids:
+                if any(key not in references for key in question.reference_ids):
+                    raise ValueError("Unknown textbook reference ID. Use only the supplied study_references.")
+                question.study_references = [references[key] for key in dict.fromkeys(question.reference_ids)]
+                question.topic_reference_fallback = False
+            elif not question.study_references:
+                question.study_references = list(fallback)
+                question.topic_reference_fallback = bool(fallback)
+            result.append(question)
+        return result
 
     def _validate_ai_questions(self, questions: list[QuizQuestion], question_count: int) -> list[QuizQuestion]:
         if len(questions) != question_count:

@@ -17,6 +17,7 @@
     "@modelcontextprotocol/ext-apps": "2.0.4",
     "@phosphor-icons/react": "^2.1.10",
     "katex": "^0.16.45",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-markdown": "^10.1.0",

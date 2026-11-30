@@ -13,6 +13,7 @@ A personal Windows fork of [miuuyy/Clew](https://github.com/miuuyy/Clew), focuse
 - Point new builds' update checks and release publishing to [add1cter/Clew](https://github.com/add1cter/Clew/releases).
 - Improve Chinese graph labels and direct-neighbor focus while retaining Clew's chapter clusters and lighting. Both 2D and 3D support dragging nodes and gentle cursor repulsion.
 - Add the Clew Local personal plugin: share the desktop database, automatically refresh progress, and review changes before saving a snapshot. See the [setup guide](docs/LOCAL_PLUGIN.zh-CN.md).
+- Compact textbook links in quizzes and answer reviews open the system reader by default. Optional inline reading locates verified PDF pages or EPUB chapters while keeping selected answers. See [textbook links](docs/TEXTBOOK_LINKS.zh-CN.md).
 
 ## Use
 

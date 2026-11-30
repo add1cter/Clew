@@ -1,10 +1,11 @@
 import React from "react";
 
 import { Modal } from "../ui/Modal";
+import { StudyReferenceLinks } from "../textbooks/StudyReferenceLinks";
 
 import type { AppCopy } from "../../lib/appCopy";
 import { renderDisplayText } from "../../lib/appUiHelpers";
-import type { QuizQuestionReview, Topic, TopicQuizSession } from "../../lib/types";
+import type { QuizQuestionReview, StudyReference, Topic, TopicQuizSession } from "../../lib/types";
 
 export function QuizDialog({
   session,
@@ -36,6 +37,7 @@ export function QuizDialog({
   if (!session) return null;
 
   const answered = Object.keys(answers).length;
+  const topicReferences = selectedTopic?.study_references ?? selectedTopic?.metadata?.study_references as StudyReference[] | undefined;
   return (
     <Modal
       id="quiz-dialog"
@@ -64,6 +66,8 @@ export function QuizDialog({
               </div>
               {!review.was_correct && review.selected_choice ? <div className="quizNote">{renderDisplayText(copy.quiz.yourAnswer(review.selected_choice))}</div> : null}
               {review.explanation ? <div className="quizNote">{renderDisplayText(review.explanation)}</div> : null}
+              <StudyReferenceLinks references={review.study_references?.length ? review.study_references : topicReferences}
+                topicFallback={!review.study_references?.length || review.topic_reference_fallback} copy={copy}/>
             </li>
           ))}
         </ol>
@@ -85,6 +89,8 @@ export function QuizDialog({
                   </button>
                 ))}
               </div>
+              <StudyReferenceLinks references={question.study_references?.length ? question.study_references : topicReferences}
+                topicFallback={!question.study_references?.length || question.topic_reference_fallback} copy={copy}/>
             </li>
           ))}
         </ol>

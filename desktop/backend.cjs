@@ -9,7 +9,7 @@ function launchBackend({ root, resources, dataDir, logsDir, packaged, log, pytho
   fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   fs.mkdirSync(logsDir, { recursive: true, mode: 0o700 });
   const token = crypto.randomBytes(32).toString('hex');
-  const command = packaged ? path.join(resources, 'backend', process.platform === 'win32' ? 'ClewBackend.exe' : 'ClewBackend') : python;
+  const command = packaged ? path.join(resources, `backend-${version}`, process.platform === 'win32' ? 'ClewBackend.exe' : 'ClewBackend') : python;
   if (!command || !fs.existsSync(command)) throw new Error('Clew backend is missing. Reinstall the app or run the development setup.');
   const child = spawn(command, packaged ? [] : [path.join(root, 'backend', 'desktop_entry.py')], {
     cwd: dataDir, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],

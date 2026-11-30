@@ -1,0 +1,30 @@
+.studyReferenceLinks { margin-top: 8px; font-size: 12px; }
+.studyReferenceLinks summary { cursor: pointer; color: #c7b5ff; width: fit-content; padding: 3px 0; }
+.studyReferenceLinks summary small { color: inherit; }
+.studyReferenceScope { display: block; margin-top: 5px; }
+.studyReferenceButtons { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.studyReferenceRow { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.studyReferenceButton { color: inherit; background: transparent; border: 0; border-radius: 4px; padding: 4px 0; text-align: left; cursor: pointer; font: inherit; }
+.studyReferenceButton span { font-weight: 650; }
+.studyReferenceInline { border: 0; background: transparent; color: inherit; padding: 3px; font: inherit; text-decoration: underline; cursor: pointer; }
+.studyReferenceNotice { display: block; margin-top: 4px; }
+.textbookReader { margin-top: 12px; padding: 14px; border: 1px solid #737783; border-radius: 12px; background: var(--panel-bg, #161719); color: var(--text-primary, #eee); }
+.textbookToolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.textbookToolbar strong { flex: 1; }
+.textbookReader button, .textbookReader input, .textbookReader select { padding: 5px 8px; background: transparent; color: inherit; border: 1px solid #7b7f89; border-radius: 6px; font: inherit; }
+.textbookReader input { width: 72px; }
+.textbookReader button { cursor: pointer; }
+.textbookReader button:disabled { opacity: .4; cursor: default; }
+.textbookLocation { line-height: 1.7; }
+.textbookPages { max-height: 70vh; min-height: 120px; overflow: auto; margin-top: 12px; background: #e0e0de; }
+.textbookPages canvas { display: block; max-width: none; margin: auto; }
+.textbookArticle { padding: 22px; background: #fbfaf6; color: #252629; font: 16px/1.85 Georgia, "Microsoft YaHei", serif; overflow-wrap: anywhere; }
+.textbookArticle img { max-width: 100%; height: auto; vertical-align: middle; }
+.textbookArticle table { border-collapse: collapse; max-width: 100%; }
+.textbookArticle td, .textbookArticle th { padding: 5px; border: 1px solid #aaa; }
+.textbookChapter { display: block; }
+.textbookChapter select { max-width: 100%; }
+.textbookChapter small { display: block; margin-top: 6px; }
+.textbookError { color: #e77f74; }
+:root[data-theme="light"] .textbookReader { background: #f8f8f5; color: #24272b; }
+:root[data-theme="light"] .studyReferenceLinks summary { color: #5734a0; }

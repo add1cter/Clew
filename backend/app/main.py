@@ -12,6 +12,7 @@ from app import __version__
 from app.services.repository import RepositoryConflictError
 
 from app.api.routes import router
+from app.api.textbook_routes import router as textbook_router
 from app.api.chatgpt_routes import callback_router
 from app.api.route_helpers import request_locale
 from app.api.deps import get_repository
@@ -104,6 +105,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response
 
     app.include_router(router)
+    app.include_router(textbook_router)
     app.include_router(callback_router)
     app.mount("/contracts", StaticFiles(directory=settings.root_dir / "contracts"), name="contracts")
     return app

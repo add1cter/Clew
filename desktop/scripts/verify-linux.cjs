@@ -40,14 +40,14 @@ function verifyAppImage(image) {
     const library = path.join(app, 'usr/lib/libnotify.so.4');
     requireNotifySymbol(library);
     const electron = path.join(app, 'clew');
-    const backend = path.join(app, 'resources/backend/ClewBackend');
+    const backend = path.join(app, `resources/backend-${require('../../package.json').version}/ClewBackend`);
     const exportCommit = path.join(app, 'resources/export/ClewExportCommit');
     requireElf(electron);
     requireElf(backend);
     requireElf(exportCommit);
     const environment = { ...process.env, LD_LIBRARY_PATH: path.join(app, 'usr/lib') };
     dependencies(electron, environment);
-    dependencies(backend, { ...environment, LD_LIBRARY_PATH: path.join(app, 'resources/backend/_internal') });
+    dependencies(backend, { ...environment, LD_LIBRARY_PATH: path.join(path.dirname(backend), '_internal') });
     dependencies(library, environment);
     dependencies(exportCommit, environment);
     console.log(`AppImage ${process.arch}: native Electron/backend, dependency resolution and sandbox launcher passed.`);

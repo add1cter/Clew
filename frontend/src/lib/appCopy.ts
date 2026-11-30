@@ -266,6 +266,7 @@ export const APP_COPY = {
     snapshotLabel: (id: number) => `Snapshot ${id}`,
     snapshotSources: {
       "local.progress.apply": "Local plugin progress",
+      "textbook.references.update": "Linked textbook locations",
       seed: "Workspace created",
       rollback: "Snapshot restored",
       "proposal.apply": "Proposal applied",
@@ -446,6 +447,17 @@ export const APP_COPY = {
     placeholderDescription: (title: string) => `Placeholder created from unresolved Obsidian link: ${title}`,
   },
   quiz: {
+    textbook: {
+      external: "Open externally", inline: "Read here", linkedFiles: "Textbook links",
+      opened: "Opened in your default reader", relinkHelp: "Read here / link file",
+      view: "Read textbook", topicReading: "Topic reading", questionReading: "Question reading",
+      close: "Back to question", loading: "Loading textbook…", linkFile: "Link textbook file", relink: "Change file",
+      unavailable: "Link this textbook's PDF or EPUB on this computer to start reading.",
+      desktopOnly: "Choose the textbook file in the Clew desktop app.",
+      previous: "Previous page", next: "Next page", page: "PDF page", zoom: "Zoom",
+      chapter: "Chapter", error: "Cannot open textbook", invalidPage: "The referenced page is outside this PDF. Check that the book edition matches.",
+      epubNote: "EPUB uses chapters instead of fixed page numbers.",
+    },
     title: "Closure quiz",
     selectedTopic: "Selected topic",
     closeQuiz: "Close quiz",

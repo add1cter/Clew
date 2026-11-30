@@ -44,6 +44,11 @@ test('application protocol serves only bundle files with a private-origin CSP', 
     assert.equal(forwarded.options.headers.get('Origin'), 'clew://app');
     assert.equal(forwarded.options.headers.get('Accept-Language'), 'zh-CN');
     assert.equal(forwarded.options.redirect, 'error');
+    await handler({ ...request, method: 'GET', body: undefined, headers: new Headers({
+      'X-Clew-Session': 'private-session', Range: 'bytes=1024-2047', 'If-Range': 'book-revision'
+    }) });
+    assert.equal(forwarded.options.headers.get('Range'), 'bytes=1024-2047');
+    assert.equal(forwarded.options.headers.get('If-Range'), 'book-revision');
     assert.equal((await handler({ ...request, headers: new Headers() })).status, 403);
     assert.equal((await handler({ ...request, initiatorOrigin: undefined })).status, 403);
   } finally { await fs.rm(root, { recursive: true, force: true }); }

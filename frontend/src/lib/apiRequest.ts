@@ -46,7 +46,8 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
       contentType.includes("text/event-stream")
       || contentType.includes("application/x-ndjson")
       || contentType.includes("application/ndjson");
-    const responseBody = !isDebugModeEnabled() ? null : isStream ? "[stream response]" : await response.clone().text().catch(() => null);
+    const isBinary = contentType.includes("application/pdf") || contentType.startsWith("image/");
+    const responseBody = !isDebugModeEnabled() ? null : isStream ? "[stream response]" : isBinary ? "[binary response]" : await response.clone().text().catch(() => null);
     await recordApiDebugLog({
       url: request.url,
       method: request.method,

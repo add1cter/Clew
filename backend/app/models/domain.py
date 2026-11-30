@@ -96,12 +96,31 @@ class QuizAttempt(BaseModel):
     fail_count: int = 0
 
 
+class StudyReference(BaseModel):
+    """A verified book location; filesystem bindings are kept outside the graph."""
+    id: str = Field(min_length=1, max_length=160)
+    book_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,100}$")
+    book_title: str = Field(min_length=1, max_length=300)
+    section_title: str = Field(min_length=1, max_length=400)
+    pdf_page: int | None = Field(default=None, ge=1, le=100000)
+    epub_href: str | None = Field(default=None, max_length=1000)
+
+    @model_validator(mode="after")
+    def location(self):
+        if (self.pdf_page is None) == (not self.epub_href):
+            raise ValueError("A reference needs exactly one PDF page or EPUB chapter.")
+        return self
+
+
 class QuizQuestion(BaseModel):
     id: str
     prompt: str
     choices: list[str] = Field(default_factory=list)
     correct_choice_index: int
     explanation: str = ""
+    reference_ids: list[str] = Field(default_factory=list)
+    study_references: list[StudyReference] = Field(default_factory=list)
+    topic_reference_fallback: bool = False
 
 
 class QuizQuestionSet(BaseModel):
@@ -138,6 +157,8 @@ class QuizQuestionPublic(BaseModel):
     prompt: str
     choices: list[str] = Field(default_factory=list)
     explanation: str = ""
+    study_references: list[StudyReference] = Field(default_factory=list)
+    topic_reference_fallback: bool = False
 
 
 class TopicQuizSessionPublic(BaseModel):
@@ -158,6 +179,8 @@ class QuizQuestionReview(BaseModel):
     correct_choice: str
     was_correct: bool
     explanation: str = ""
+    study_references: list[StudyReference] = Field(default_factory=list)
+    topic_reference_fallback: bool = False
 
 
 class QuizStartRequest(BaseModel):
@@ -196,6 +219,10 @@ class Topic(BaseModel):
     artifacts: list[Artifact] = Field(default_factory=list)
     quiz_policy: QuizPolicy = Field(default_factory=QuizPolicy)
     metadata: dict[str, Any] = Field(default_factory=dict)
+
+    @property
+    def study_references(self) -> list[StudyReference]:
+        return [StudyReference.model_validate(item) for item in self.metadata.get("study_references", [])]
 
 
 class Edge(BaseModel):

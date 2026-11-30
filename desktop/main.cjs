@@ -8,6 +8,7 @@ const { createLogger, redact } = require('./logging.cjs');
 const { checkLatestRelease } = require('./updates.cjs');
 const { DESKTOP_COPY, localeFromSystem, readLocale, saveLocale } = require('./locale.cjs');
 const { validateExport, writeExport, nativeCommit } = require('./export.cjs');
+const { boundTextbookPath } = require('./textbooks.cjs');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'clew', privileges: {
   standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true
@@ -70,6 +71,19 @@ async function start() {
   ipcMain.handle('clew:open-external', (event, url) => {
     if (!trustedFrame(event, mainWindow?.webContents)) throw new Error('Untrusted window.');
     return shell.openExternal(externalUrl(url));
+  });
+  ipcMain.handle('clew:choose-textbook', async event => {
+    if (!trustedFrame(event, mainWindow?.webContents)) throw new Error('Untrusted window.');
+    const choice = await dialog.showOpenDialog(mainWindow, {
+      properties: ['openFile'], filters: [{ name: 'Textbooks (PDF / EPUB)', extensions: ['pdf', 'epub'] }]
+    });
+    return choice.canceled ? null : choice.filePaths[0] ?? null;
+  });
+  ipcMain.handle('clew:open-textbook', async (event, bookId) => {
+    if (!trustedFrame(event, mainWindow?.webContents)) throw new Error('Untrusted window.');
+    const file = boundTextbookPath(path.join(userData, 'data'), bookId);
+    const error = await shell.openPath(file);
+    if (error) throw new Error(error);
   });
   ipcMain.handle('clew:get-locale', event => {
     if (!trustedFrame(event, mainWindow?.webContents)) throw new Error('Untrusted window.');

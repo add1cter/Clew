@@ -107,6 +107,8 @@ class QuizQuestionDraft(ToolInput):
     choices: list[str]
     correct_choice_index: int
     explanation: str = ""
+    reference_ids: list[str] = Field(default_factory=list, max_length=8,
+        description="IDs from the supplied study_references that teach this question. Use existing IDs only; never invent pages or references. Leave empty if no precise reference is known.")
 
     @model_validator(mode="after")
     def _validate_shape(self) -> "QuizQuestionDraft":

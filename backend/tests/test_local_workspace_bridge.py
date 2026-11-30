@@ -91,11 +91,11 @@ class LocalBridgeStdioTests(unittest.IsolatedAsyncioTestCase):
             command = [executable, "--local-bridge"] if executable else [sys.executable, "-m", "app.local_bridge"]
             command += ["--db", str(db), "--ui", str(html)]
             environment = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
-            missing = subprocess.run(command, input="", capture_output=True, text=True, timeout=15, env=environment)
+            missing = subprocess.run(command, input="", capture_output=True, text=True, encoding="utf-8", timeout=15, env=environment)
             self.assertNotEqual(missing.returncode, 0)
             self.assertFalse(db.exists())
             GraphRepository(db)
-            result = subprocess.run(command, input="", capture_output=True, text=True, timeout=15, env=environment)
+            result = subprocess.run(command, input="", capture_output=True, text=True, encoding="utf-8", timeout=15, env=environment)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertNotIn("Traceback", result.stderr)
 

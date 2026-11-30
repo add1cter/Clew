@@ -1,0 +1,57 @@
+// @vitest-environment jsdom
+import { act, createRef, useState } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { QuizDialog } from "./QuizDialog";
+import { APP_COPY_ZH_CN } from "../../lib/appCopy.zh-CN";
+import type { Topic, TopicQuizSession } from "../../lib/types";
+
+vi.mock("../textbooks/TextbookReader", () => ({ default: ({ reference, onClose }: any) => <div data-testid="reader">
+  <span>{reference.book_title} · PDF {reference.pdf_page}</span><button onClick={onClose}>返回题目</button>
+</div> }));
+const ref = { id: "t-test", book_id: "medical", book_title: "医学统计学", section_title: "t 检验", pdf_page: 68 };
+const topic = { id: "means", title: "均数比较", metadata: { study_references: [ref] } } as unknown as Topic;
+const session = { session_id: "test", generator: "test", questions: [{ id: "q1", prompt: "请选择合适的方法", choices: ["甲", "乙", "丙", "丁"], explanation: "", topic_reference_fallback: false }] } as TopicQuizSession;
+function Harness({ review = false }: { review?: boolean }) {
+  const [answers, setAnswers] = useState<Record<string, number>>({});
+  return <QuizDialog session={session} selectedTopic={topic} modalRef={createRef()} closeButtonRef={createRef()} closeModal={() => {}}
+    error={null} reviews={review ? [{ question_id: "q1", prompt: "请选择合适的方法", was_correct: false,
+      selected_choice: "甲", correct_choice: "乙", explanation: "根据是否配对选择", study_references: [ref], topic_reference_fallback: false }] : null}
+    answers={answers} setAnswers={setAnswers} loading={false} submitQuiz={async () => {}} copy={APP_COPY_ZH_CN}/>;
+}
+let root: Root;
+let host: HTMLDivElement;
+beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
+afterEach(() => { act(() => root.unmount()); host.remove(); Reflect.deleteProperty(window, "clewDesktop"); vi.unstubAllGlobals(); });
+it("opens the topic book for a cached question and returns without losing the selected answer", async () => {
+  act(() => root.render(<Harness/>));
+  act(() => host.querySelector<HTMLButtonElement>(".quizChoice")!.click());
+  expect(host.querySelector('.quizChoice[aria-pressed="true"]')?.textContent).toBe("甲");
+  expect(host.textContent).toContain("本主题教材");
+  expect(host.querySelector("details")?.open).toBe(false);
+  act(() => host.querySelector("summary")!.click());
+  await act(async () => host.querySelector<HTMLButtonElement>(".studyReferenceButton")!.click());
+  expect(host.querySelector('[data-testid="reader"]')?.textContent).toContain("PDF 68");
+  act(() => Array.from(host.querySelectorAll("button")).find(button => button.textContent === "返回题目")!.click());
+  expect(host.querySelector('[data-testid="reader"]')).toBeNull();
+  expect(host.querySelector('.quizChoice[aria-pressed="true"]')?.textContent).toBe("甲");
+});
+it("opens the default reader with the bound book id and keeps the quiz compact", async () => {
+  const openTextbook = vi.fn().mockResolvedValue(undefined);
+  window.clewDesktop = { openTextbook } as unknown as NonNullable<typeof window.clewDesktop>;
+  act(() => root.render(<Harness/>));
+  act(() => host.querySelector<HTMLButtonElement>(".quizChoice")!.click());
+  act(() => host.querySelector("summary")!.click());
+  await act(async () => host.querySelector<HTMLButtonElement>(".studyReferenceButton")!.click());
+  expect(openTextbook).toHaveBeenCalledWith("medical");
+  expect(host.querySelector('[data-testid="reader"]')).toBeNull();
+  expect(host.querySelector("details")?.open).toBe(false);
+  expect(host.textContent).toContain("已在默认阅读器打开 · PDF 页码 68");
+  expect(host.querySelector('.quizChoice[aria-pressed="true"]')?.textContent).toBe("甲");
+});
+it("shows the precise question reference next to an incorrect answer's explanation", () => {
+  act(() => root.render(<Harness review/>));
+  expect(host.textContent).toContain("根据是否配对选择");
+  expect(host.textContent).toContain("本题知识点");
+  expect(host.querySelector(".studyReferenceButton")?.textContent).toContain("t 检验");
+});
