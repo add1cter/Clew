@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import asyncio
+from random import SystemRandom
 from typing import TYPE_CHECKING
 
 from app.agent.context import graph_context
@@ -126,6 +127,20 @@ async def execute_tool(runtime: AgentRuntime, run: AgentRun, tool: str, call_id:
                 if len(skills) < 3 or sum(question.skill in {"method", "calculation", "critique"} for question in questions) * 2 < count:
                     raise ValueError("Advanced practice must cover at least three applied skills, with at least half testing method, calculation or critique.")
             session = QuizService(runtime.settings, require_prerequisites=config.require_prerequisite_closure_for_completion).start_session(graph, parsed.topic_id, count, questions=questions, generator=run.model, quiz_mode=run.quiz_mode)
+            if run.quiz_mode == "advanced":
+                # Shuffle once at creation, preserving the answer by its content.
+                # Retakes use the cached order rather than reshuffling a saved bank.
+                random = SystemRandom()
+                positions = [index % 4 for index in range(count)]
+                random.shuffle(positions)
+                for question, position in zip(session.questions, positions):
+                    correct = question.choices[question.correct_choice_index]
+                    distractors = [choice for index, choice in enumerate(question.choices)
+                                   if index != question.correct_choice_index]
+                    random.shuffle(distractors)
+                    distractors.insert(position, correct)
+                    question.choices = distractors
+                    question.correct_choice_index = position
             session.session_id = f"quiz-{call_id}"
             runtime.repository.save_quiz_session(session)
             run.quiz_session = session

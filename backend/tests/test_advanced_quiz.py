@@ -69,6 +69,10 @@ class AdvancedQuizTests(unittest.IsolatedAsyncioTestCase):
         public = public_quiz(self.run.quiz_session).model_dump(mode="json")
         self.assertTrue(all(not q["explanation"] and "correct_choice_index" not in q for q in public["questions"]))
         self.assertEqual(public["questions"][0]["source"]["locator"], "Paired t test")
+        self.assertTrue(all(q.choices[q.correct_choice_index] == "B" for q in self.run.quiz_session.questions))
+        positions = [q.correct_choice_index for q in self.run.quiz_session.questions]
+        self.assertEqual(set(positions), {0, 1, 2, 3})
+        self.assertLessEqual(max(positions.count(i) for i in range(4)) - min(positions.count(i) for i in range(4)), 1)
         self.assertIsNotNone(self.repo.cached_quiz_questions(self.graph.graph_id, self.topic.id, "en", 6, "advanced"))
         self.assertIsNone(self.repo.cached_quiz_questions(self.graph.graph_id, self.topic.id, "en", 6))
 
