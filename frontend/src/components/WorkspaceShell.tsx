@@ -196,6 +196,7 @@ type TopicDetailsProps = {
   closureTestsEnabled: boolean;
   quizLoading: boolean;
   startQuiz: () => Promise<void>;
+  startAdvancedQuiz?: () => Promise<void>;
   markTopicFinished: () => Promise<void>;
 };
 
@@ -347,6 +348,7 @@ export function WorkspaceShell(props: WorkspaceShellProps): React.JSX.Element {
     closureTestsEnabled,
     quizLoading,
     startQuiz,
+    startAdvancedQuiz,
     markTopicFinished,
   } = topicDetails;
   const {
@@ -1461,6 +1463,8 @@ export function WorkspaceShell(props: WorkspaceShellProps): React.JSX.Element {
                                 : (closureTestsEnabled ? copy.closure.startClosureQuiz : copy.closure.markAsFinished)}
                           </button>
                         ) : null}
+                        {startAdvancedQuiz ? <button className="uiButton" type="button" disabled={quizLoading}
+                          onClick={() => void startAdvancedQuiz()}>{copy.quiz.advanced}</button> : null}
                       </div>
                     ) : null}
                   </div>

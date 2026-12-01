@@ -5,7 +5,14 @@ import { StudyReferenceLinks } from "../textbooks/StudyReferenceLinks";
 
 import type { AppCopy } from "../../lib/appCopy";
 import { renderDisplayText } from "../../lib/appUiHelpers";
-import type { QuizQuestionReview, StudyReference, Topic, TopicQuizSession } from "../../lib/types";
+import type { QuizMode, QuizQuestionReview, QuizQuestionSource, QuizSkill, StudyReference, Topic, TopicQuizSession } from "../../lib/types";
+
+function QuestionSource({ item, copy }: { item: { source?: QuizQuestionSource | null; skill?: QuizSkill; study_references?: StudyReference[] }; copy: AppCopy }) {
+  if (!item.source) return null;
+  const reference = item.study_references?.find(ref => ref.id === item.source?.reference_id);
+  return <div className="quizSource">{item.skill ? <span>{copy.quiz.skills[item.skill]} · </span> : null}
+    {copy.quiz.adaptedFrom} {reference?.book_title} · {item.source.locator}</div>;
+}
 
 export function QuizDialog({
   session,
@@ -20,6 +27,7 @@ export function QuizDialog({
   loading,
   submitQuiz,
   regenerateQuiz,
+  switchQuizMode,
   copy,
 }: {
   session: TopicQuizSession | null;
@@ -34,6 +42,7 @@ export function QuizDialog({
   loading: boolean;
   submitQuiz: () => Promise<void>;
   regenerateQuiz?: () => Promise<void>;
+  switchQuizMode?: (mode: QuizMode) => Promise<void>;
   copy: AppCopy;
 }): React.JSX.Element | null {
   const [confirmRegenerate, setConfirmRegenerate] = React.useState(false);
@@ -47,15 +56,22 @@ export function QuizDialog({
       id="quiz-dialog"
       modalRef={modalRef}
       closeButtonRef={closeButtonRef}
-      title={copy.quiz.title}
+      title={session.quiz_mode === "advanced" ? copy.quiz.advancedTitle : copy.quiz.title}
       description={selectedTopic?.title ?? copy.quiz.selectedTopic}
-      meta={regenerateQuiz ? <div className="quizRegenerate">
+      meta={<>
+        {switchQuizMode ? <div className="quizModePicker" role="group" aria-label={copy.quiz.title}>
+          {(["standard", "advanced"] as const).map(mode => <button className="uiButton" type="button" key={mode}
+            aria-pressed={(session.quiz_mode ?? "standard") === mode} disabled={loading || (session.quiz_mode ?? "standard") === mode}
+            onClick={() => void switchQuizMode(mode)}>{copy.quiz[mode]}</button>)}
+        </div> : null}
+        {session.quiz_mode === "advanced" ? <p className="quizPracticeHelp">{copy.quiz.advancedHelp}</p> : null}
+        {regenerateQuiz ? <div className="quizRegenerate">
         {confirmRegenerate ? <><small>{copy.quiz.regenerateConfirm}</small>
           <button className="uiButton" disabled={loading} type="button" onClick={() => void regenerateQuiz().then(() => setConfirmRegenerate(false))}>
             {loading ? copy.quiz.regenerating : copy.quiz.regenerateAccept}</button>
           <button className="uiButton" disabled={loading} type="button" onClick={() => setConfirmRegenerate(false)}>{copy.quiz.keepQuestions}</button></>
           : <button className="studyReferenceInline" disabled={loading} type="button" onClick={() => setConfirmRegenerate(true)}>{copy.quiz.regenerate}</button>}
-      </div> : undefined}
+      </div> : null}</>}
       closeLabel={copy.quiz.closeQuiz}
       onClose={closeModal}
       size="lg"
@@ -67,11 +83,13 @@ export function QuizDialog({
       </>}
     >
       {error ? <div className="inlineNotice inlineNoticeError">{error}</div> : null}
+      {reviews ? <p className="quizPracticeHelp">{copy.quiz.resultSummary(reviews.filter(review => review.was_correct).length, reviews.length)}</p> : null}
       {reviews ? (
         <ol className="quizList">
           {reviews.map((review) => (
             <li key={review.question_id} className="quizItem">
               <div className="quizPrompt">{renderDisplayText(review.prompt)}</div>
+              <QuestionSource item={review} copy={copy}/>
               <div className={`quizVerdict ${review.was_correct ? "quizVerdictGood" : "quizVerdictBad"}`}>
                 {review.was_correct ? copy.quiz.correct : copy.quiz.incorrect} · {renderDisplayText(copy.quiz.correctAnswer(review.correct_choice))}
               </div>
@@ -87,6 +105,7 @@ export function QuizDialog({
           {session.questions.map((question) => (
             <li key={question.id} className="quizItem">
               <div className="quizPrompt">{renderDisplayText(question.prompt)}</div>
+              <QuestionSource item={question} copy={copy}/>
               <div className="quizChoices">
                 {question.choices.map((choice: string, index: number) => (
                   <button

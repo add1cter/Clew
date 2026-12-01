@@ -308,7 +308,7 @@ export function computeClosureStatus(graph: GraphEnvelope | null, topicId: strin
   });
   let latestAttempt: TopicClosureStatus["latest_attempt"] = null;
   for (const attempt of graph.quiz_attempts ?? []) {
-    if (attempt.topic_id === topicId && (!latestAttempt || attempt.created_at.localeCompare(latestAttempt.created_at) > 0)) latestAttempt = attempt;
+    if (attempt.quiz_mode !== "advanced" && attempt.topic_id === topicId && (!latestAttempt || attempt.created_at.localeCompare(latestAttempt.created_at) > 0)) latestAttempt = attempt;
   }
   return {
     topic_id: topicId,

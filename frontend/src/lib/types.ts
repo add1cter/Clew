@@ -46,6 +46,7 @@ export type Topic = {
 };
 
 export type QuizAttempt = {
+  quiz_mode?: "standard" | "advanced";
   id: string;
   topic_id: string;
   passed: boolean;
@@ -95,7 +96,12 @@ export type TopicClosureStatus = {
   latest_attempt: QuizAttempt | null;
 };
 
+export type QuizMode = "standard" | "advanced";
+export type QuizSkill = "concept" | "method" | "calculation" | "interpretation" | "critique";
+export type QuizQuestionSource = { kind: "adapted"; reference_id: string; locator: string };
+
 export type TopicQuizSession = {
+  quiz_mode?: QuizMode;
   session_id: string;
   graph_id: string;
   topic_id: string;
@@ -110,10 +116,14 @@ export type TopicQuizSession = {
     explanation: string;
     study_references?: StudyReference[];
     topic_reference_fallback?: boolean;
+    skill?: QuizSkill;
+    source?: QuizQuestionSource | null;
   }>;
 };
 
 export type QuizQuestionReview = {
+  skill?: QuizSkill;
+  source?: QuizQuestionSource | null;
   question_id: string;
   prompt: string;
   selected_choice: string | null;

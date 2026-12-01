@@ -12,12 +12,14 @@ vi.mock("../textbooks/TextbookReader", () => ({ default: ({ reference, onClose }
 const ref = { id: "t-test", book_id: "medical", book_title: "医学统计学", section_title: "t 检验", pdf_page: 68 };
 const topic = { id: "means", title: "均数比较", metadata: { study_references: [ref] } } as unknown as Topic;
 const session = { session_id: "test", generator: "test", questions: [{ id: "q1", prompt: "请选择合适的方法", choices: ["甲", "乙", "丙", "丁"], explanation: "", topic_reference_fallback: false }] } as TopicQuizSession;
-function Harness({ review = false, regenerate }: { review?: boolean; regenerate?: () => Promise<void> }) {
+function Harness({ review = false, regenerate, advanced = false, switchMode }: { review?: boolean; regenerate?: () => Promise<void>; advanced?: boolean; switchMode?: (mode: "standard" | "advanced") => Promise<void> }) {
   const [answers, setAnswers] = useState<Record<string, number>>({});
-  return <QuizDialog session={session} selectedTopic={topic} modalRef={createRef()} closeButtonRef={createRef()} closeModal={() => {}}
+  const displayed = advanced ? { ...session, quiz_mode: "advanced" as const, questions: session.questions.map(q => ({ ...q,
+    source: { kind: "adapted" as const, reference_id: ref.id, locator: "8.1.1 Example" }, skill: "calculation" as const, study_references: [ref] })) } : session;
+  return <QuizDialog session={displayed} selectedTopic={topic} modalRef={createRef()} closeButtonRef={createRef()} closeModal={() => {}}
     error={null} reviews={review ? [{ question_id: "q1", prompt: "请选择合适的方法", was_correct: false,
       selected_choice: "甲", correct_choice: "乙", explanation: "根据是否配对选择", study_references: [ref], topic_reference_fallback: false }] : null}
-    answers={answers} setAnswers={setAnswers} loading={false} submitQuiz={async () => {}} regenerateQuiz={regenerate} copy={APP_COPY_ZH_CN}/>;
+    answers={answers} setAnswers={setAnswers} loading={false} submitQuiz={async () => {}} regenerateQuiz={regenerate} switchQuizMode={switchMode} copy={APP_COPY_ZH_CN}/>;
 }
 let root: Root;
 let host: HTMLDivElement;
@@ -66,4 +68,15 @@ it("requires an explicit confirmation before replacing saved questions", async (
   act(() => button("重新出题").click());
   await act(async () => button("确认重新出题").click());
   expect(regenerate).toHaveBeenCalledOnce();
+});
+
+it("labels advanced adaptations and lets the learner return to the separate basic test", async () => {
+  const switchMode = vi.fn().mockResolvedValue(undefined);
+  act(() => root.render(<Harness advanced switchMode={switchMode}/>));
+  expect(host.textContent).toContain("教材进阶练习");
+  expect(host.textContent).toContain("不改变章节完成状态");
+  expect(host.querySelector(".quizSource")?.textContent).toContain("计算应用 · 改编自 医学统计学 · 8.1.1 Example");
+  expect(host.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.disabled).toBe(true);
+  await act(async () => Array.from(host.querySelectorAll("button")).find(button => button.textContent === "基础测验")!.click());
+  expect(switchMode).toHaveBeenCalledWith("standard");
 });

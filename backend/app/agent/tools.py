@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import asyncio
 from typing import TYPE_CHECKING
 
 from app.agent.context import graph_context
@@ -8,6 +9,7 @@ from app.agent.contracts import CLOSURE_QUIZ_TOOLS, TOOL_MODELS, ClosureQuizDraf
 from app.models.domain import AgentActivity, AgentQuestion, ChatMessage, InlineChatQuiz, QuizQuestion, TopicQuizSessionPublic
 from app.services.proposal_service import ProposalService
 from app.services.quiz_service import QuizService
+from app.services.textbook_service import TextbookLibrary
 
 if TYPE_CHECKING:
     from app.agent.runtime import AgentRun, AgentRuntime
@@ -16,6 +18,7 @@ if TYPE_CHECKING:
 LABELS = {
     "read_graph": "Reading your graph",
     "read_topic": "Reading the topic",
+    "read_study_reference": "Reading the linked textbook",
     "propose_ingest": "Preparing a graph proposal",
     "propose_expand": "Preparing a graph proposal",
     "ask_question": "Waiting for your answer",
@@ -25,7 +28,10 @@ LABELS = {
 
 
 def public_quiz(session) -> TopicQuizSessionPublic:
-    return TopicQuizSessionPublic.model_validate(session.model_dump(mode="json"))
+    public = TopicQuizSessionPublic.model_validate(session.model_dump(mode="json"))
+    for question in public.questions:
+        question.explanation = ""
+    return public
 
 
 async def execute_tool(runtime: AgentRuntime, run: AgentRun, tool: str, call_id: str, raw_arguments: str) -> str:
@@ -64,6 +70,17 @@ async def execute_tool(runtime: AgentRuntime, run: AgentRun, tool: str, call_id:
             result = {"graph_version": graph.version, "topic": topic.model_dump(mode="json"),
                       "study_references": [ref.model_dump(mode="json") for ref in topic.study_references],
                       "closure": QuizService(runtime.settings, require_prerequisites=runtime.repository.current().workspace.config.require_prerequisite_closure_for_completion).build_closure_status(graph, topic.id).model_dump(mode="json")}
+        elif tool == "read_study_reference":
+            reference = next((ref for topic in graph.topics for ref in topic.study_references
+                              if ref.id == parsed.reference_id), None)
+            if reference is None:
+                raise ValueError("Unknown study reference in this graph.")
+            try:
+                result = await asyncio.to_thread(TextbookLibrary(runtime.settings.db_path.parent).reference_text,
+                                                 reference, parsed.offset)
+            except OSError as exc:
+                raise ValueError("The linked textbook is unavailable. Link its local file in View textbook first.") from exc
+            run.textbook_reads.setdefault(reference.id, []).append(result["text"])
         elif tool in {"propose_ingest", "propose_expand"}:
             assert isinstance(parsed, ProposalDraft)
             proposal = ProposalService().prepare(graph, parsed, tool=tool, proposal_id=f"prop-{call_id}",
@@ -91,15 +108,31 @@ async def execute_tool(runtime: AgentRuntime, run: AgentRun, tool: str, call_id:
             config = runtime.repository.current().workspace.config
             count = run.quiz_count or config.quiz_question_count
             questions = [QuizQuestion(id=f"{call_id}-{index}", prompt=q.prompt, choices=q.choices,
-                         correct_choice_index=q.correct_choice_index, explanation=q.explanation, reference_ids=q.reference_ids)
+                         correct_choice_index=q.correct_choice_index, explanation=q.explanation, reference_ids=q.reference_ids,
+                         skill=q.skill, source=q.source)
                          for index, q in enumerate(parsed.questions)]
-            session = QuizService(runtime.settings, require_prerequisites=config.require_prerequisite_closure_for_completion).start_session(graph, parsed.topic_id, count, questions=questions, generator=run.model)
+            for question in questions:
+                if question.source is not None:
+                    source = question.source
+                    chunks = run.textbook_reads.get(source.reference_id, [])
+                    locator = " ".join(source.locator.split()).casefold()
+                    if source.reference_id not in question.reference_ids or not any(
+                            locator in " ".join(chunk.split()).casefold() for chunk in chunks):
+                        raise ValueError("An adaptation must cite a reference read in this turn and an exact heading/table label in its returned text.")
+            if run.quiz_mode == "advanced":
+                skills = {question.skill for question in questions}
+                if any(question.source is None or not question.explanation.strip() or question.skill == "concept" for question in questions):
+                    raise ValueError("Advanced practice needs textbook adaptations with reasoning explanations and applied skills for every question.")
+                if len(skills) < 3 or sum(question.skill in {"method", "calculation", "critique"} for question in questions) * 2 < count:
+                    raise ValueError("Advanced practice must cover at least three applied skills, with at least half testing method, calculation or critique.")
+            session = QuizService(runtime.settings, require_prerequisites=config.require_prerequisite_closure_for_completion).start_session(graph, parsed.topic_id, count, questions=questions, generator=run.model, quiz_mode=run.quiz_mode)
             session.session_id = f"quiz-{call_id}"
             runtime.repository.save_quiz_session(session)
             run.quiz_session = session
             message.closure_quiz = public_quiz(session)
             result = {"status": "ready", "session_id": session.session_id, "topic_id": session.topic_id,
-                      "question_count": session.question_count, "message": "The learner takes the test in Clew. Clew grades it and awards completion."}
+                      "question_count": session.question_count, "quiz_mode": session.quiz_mode,
+                      "message": "The learner answers in Clew. Advanced practice records a score only; standard tests can award completion."}
         else:
             raise ValueError("Unknown Clew tool.")
         message.activity.status = "completed"

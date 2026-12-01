@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 
@@ -94,6 +94,7 @@ class QuizAttempt(BaseModel):
     created_at: datetime = Field(default_factory=utc_now)
     missed_questions: list[str] = Field(default_factory=list)
     fail_count: int = 0
+    quiz_mode: Literal["standard", "advanced"] = "standard"
 
 
 class StudyReference(BaseModel):
@@ -112,6 +113,19 @@ class StudyReference(BaseModel):
         return self
 
 
+QuizMode = Literal["standard", "advanced"]
+QuizSkill = Literal["concept", "method", "calculation", "interpretation", "critique"]
+
+
+class QuizQuestionSource(BaseModel):
+    """A case adapted from text actually read during this generation."""
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    kind: Literal["adapted"] = "adapted"
+    reference_id: str = Field(min_length=1, max_length=160)
+    locator: str = Field(min_length=3, max_length=160,
+        description="Exact heading or table label present in the read textbook text, e.g. 8.1.1 Example. Never invent an exercise number.")
+
+
 class QuizQuestion(BaseModel):
     id: str
     prompt: str
@@ -121,6 +135,8 @@ class QuizQuestion(BaseModel):
     reference_ids: list[str] = Field(default_factory=list)
     study_references: list[StudyReference] = Field(default_factory=list)
     topic_reference_fallback: bool = False
+    skill: QuizSkill = "concept"
+    source: QuizQuestionSource | None = None
 
 
 class QuizQuestionSet(BaseModel):
@@ -142,6 +158,7 @@ class TopicClosureStatus(BaseModel):
 
 class TopicQuizSession(BaseModel):
     language: GraphLanguage = "en"
+    quiz_mode: QuizMode = "standard"
     session_id: str
     graph_id: str
     topic_id: str
@@ -159,9 +176,12 @@ class QuizQuestionPublic(BaseModel):
     explanation: str = ""
     study_references: list[StudyReference] = Field(default_factory=list)
     topic_reference_fallback: bool = False
+    skill: QuizSkill = "concept"
+    source: QuizQuestionSource | None = None
 
 
 class TopicQuizSessionPublic(BaseModel):
+    quiz_mode: QuizMode = "standard"
     session_id: str
     graph_id: str
     topic_id: str
@@ -181,12 +201,15 @@ class QuizQuestionReview(BaseModel):
     explanation: str = ""
     study_references: list[StudyReference] = Field(default_factory=list)
     topic_reference_fallback: bool = False
+    skill: QuizSkill = "concept"
+    source: QuizQuestionSource | None = None
 
 
 class QuizStartRequest(BaseModel):
     question_count: int | None = Field(default=None, ge=6, le=12)
     model: str | None = Field(default=None, min_length=1)
     regenerate: bool = False
+    quiz_mode: QuizMode = "standard"
 
 
 class QuizStartResponse(BaseModel):

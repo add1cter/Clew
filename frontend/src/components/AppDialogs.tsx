@@ -114,6 +114,7 @@ type AppDialogsProps = {
   quizLoading: boolean;
   submitQuiz: () => Promise<void>;
   regenerateQuiz?: () => Promise<void>;
+  switchQuizMode?: (mode: "standard" | "advanced") => Promise<void>;
 };
 
 export function AppDialogs(props: AppDialogsProps): React.JSX.Element {
@@ -207,6 +208,7 @@ export function AppDialogs(props: AppDialogsProps): React.JSX.Element {
     quizLoading,
     submitQuiz,
     regenerateQuiz,
+    switchQuizMode,
   } = props;
 
   const obsidianIssues = obsidianImportPreview?.issues ?? [];
@@ -365,6 +367,7 @@ export function AppDialogs(props: AppDialogsProps): React.JSX.Element {
         loading={quizLoading}
         submitQuiz={submitQuiz}
         regenerateQuiz={regenerateQuiz}
+        switchQuizMode={switchQuizMode}
         copy={copy}
       />
     </>

@@ -43,6 +43,8 @@ class AgentRun:
     quiz_topic_id: str | None = None
     quiz_count: int | None = None
     quiz_session: TopicQuizSession | None = None
+    quiz_mode: str = "standard"
+    textbook_reads: dict[str, list[str]] = field(default_factory=dict)
     cancel_requested: bool = False
     web_searched: bool = False
 
@@ -151,16 +153,24 @@ class AgentRuntime:
         run.task = asyncio.create_task(self._execute(run, thread.messages))
         return thread.session_id, run.id
 
-    async def generate_closure_quiz(self, graph_id: str, topic_id: str, question_count: int, model: str | None) -> TopicQuizSession:
+    async def generate_closure_quiz(self, graph_id: str, topic_id: str, question_count: int, model: str | None, quiz_mode: str = "standard") -> TopicQuizSession:
         from app.services.quiz_service import QuizService
         graph = self.repository.graph(graph_id)
         closure = QuizService(self.settings, require_prerequisites=self.repository.current().workspace.config.require_prerequisite_closure_for_completion).build_closure_status(graph, topic_id)
-        if not closure.can_award_completion:
+        if quiz_mode == "standard" and not closure.can_award_completion:
             raise ValueError("Close prerequisite topics before taking this completion test.")
+        prompt = f"Prepare a closure quiz for topic {topic_id}: exactly {question_count} questions. Use the graph language ({graph.language}) for every question, choice and explanation. Call create_closure_quiz with the questions."
+        if quiz_mode == "advanced":
+            prompt = f"""Prepare an advanced textbook practice for topic {topic_id}: exactly {question_count} four-choice questions.
+Use the graph language ({graph.language}) for all questions, choices and explanations, even if the source is English.
+Read the topic and its linked textbook content with read_study_reference BEFORE writing questions. Prefer readable EPUB references; if a PDF is scanned, use a readable linked reference. Follow next_offset to find the relevant examples and complete data. If no relevant readable source exists, explain that limitation and do not create a quiz.
+Adapt actual examples/data to the selected topic's learning goals. A shared case may support several questions, but every question must include the data it needs and be independently answerable. Do not rely on knowing an earlier answer. Use only data visible in the read text, never omitted image formulas/tables.
+Test reasoning rather than definitions: method selection with assumptions, multistep calculations where relevant, interpretation, and critique of an incorrect analysis or conclusion. Cover at least three of method/calculation/interpretation/critique, and at least half the questions must test method, calculation, or critique. No definition-only questions. Difficulty comes from applying knowledge, not tricky wording or irrelevant advanced material. Use plausible distractors reflecting specific errors; avoid giving away the answer with test names in the question.
+For every question set skill, reference_ids, and source (kind adapted, reference_id actually read, locator copied exactly from a heading/table label in that read text). These are adaptations, not original textbook exercises. Explanations must show reasoning, assumptions, calculation steps/units when applicable, and why alternatives fail. Verify all arithmetic and ensure exactly one choice is correct. Keep answers/explanations out of the question text. Call create_closure_quiz. This is practice only and does not change topic mastery."""
         selected = await self._select_model(model)
         run = AgentRun(id=uuid4().hex, graph_id=graph_id, session_id=None, model=selected,
-                       request=GraphChatRequest(prompt=f"Prepare a closure quiz for topic {topic_id}: exactly {question_count} questions. Use the graph language ({graph.language}) for every question, choice and explanation. Call create_closure_quiz with the questions.", selected_topic_id=topic_id),
-                       done=asyncio.get_running_loop().create_future(), quiz_topic_id=topic_id, quiz_count=question_count)
+                       request=GraphChatRequest(prompt=prompt, selected_topic_id=topic_id),
+                       done=asyncio.get_running_loop().create_future(), quiz_topic_id=topic_id, quiz_count=question_count, quiz_mode=quiz_mode)
         self.runs[run.id] = run
         run.task = asyncio.create_task(self._execute(run, []))
         try:
@@ -168,6 +178,8 @@ class AgentRuntime:
             if run.error:
                 raise agent_error(run.error)
             if run.quiz_session is None:
+                if quiz_mode == "advanced" and not run.textbook_reads:
+                    raise agent_error("Advanced practice needs readable linked textbook content. Link an EPUB or a text PDF through View textbook. Scanned pages cannot be read without OCR.")
                 raise agent_error("The model finished without creating the requested quiz.")
             return run.quiz_session
         finally:

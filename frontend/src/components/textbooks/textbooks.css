@@ -1,5 +1,10 @@
 .studyReferenceLinks { margin-top: 8px; font-size: 12px; }
 .quizRegenerate { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; font-size: 12px; }
+.quizModePicker { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.quizModePicker [aria-pressed="true"] { color: var(--ui-fg); border-color: var(--ui-fg-2); opacity: 1; }
+.quizPracticeHelp, .quizSource { color: var(--ui-fg-2); font-size: 13px; line-height: 1.65; }
+.quizPracticeHelp { margin: 10px 0 0; }
+.quizSource { margin: 6px 0 12px 28px; }
 .studyReferenceLinks summary { cursor: pointer; color: #c7b5ff; width: fit-content; padding: 3px 0; }
 .studyReferenceLinks summary small { color: inherit; }
 .studyReferenceScope { display: block; margin-top: 5px; }

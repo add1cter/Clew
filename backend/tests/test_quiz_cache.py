@@ -18,13 +18,13 @@ class QuizCacheTests(unittest.TestCase):
         self.submit_url = f"/api/v1/graphs/{self.graph_id}/topics/{self.topic_id}/quiz/submit"
         self.generations = 0
 
-        async def generate(graph_id, topic_id, count, model):
+        async def generate(graph_id, topic_id, count, model, quiz_mode="standard"):
             self.generations += 1
             await asyncio.sleep(.01)
             questions = [QuizQuestion(id=f"q{self.generations}-{i}", prompt=f"Set {self.generations}, question {i}",
                 choices=["A", "B", "C", "D"], correct_choice_index=0) for i in range(count)]
             return QuizService(self.runtime.settings, require_prerequisites=False).start_session(
-                self.repo.graph(graph_id), topic_id, count, questions=questions, generator="test-generator")
+                self.repo.graph(graph_id), topic_id, count, questions=questions, generator="test-generator", quiz_mode=quiz_mode)
 
         self.runtime.generate_closure_quiz = AsyncMock(side_effect=generate)
 
@@ -57,6 +57,17 @@ class QuizCacheTests(unittest.TestCase):
         self.assertEqual(self.start()["questions"], second["questions"])
         with self.assertRaises(KeyError): self.repo.quiz_session(first["session_id"])
 
+    def test_manual_completion_preserves_advanced_evidence_and_returns_a_basic_result(self):
+        advanced = self.start(quiz_mode="advanced")
+        response = self.client.post(self.submit_url, json={"session_id": advanced["session_id"], "answers": []})
+        self.assertEqual(response.status_code, 200, response.text)
+        advanced_id = response.json()["attempt"]["id"]
+        route = f"/api/v1/graphs/{self.graph_id}/topics/{self.topic_id}/mark-finished"
+        response = self.client.post(route)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["attempt"]["quiz_mode"], "standard")
+        self.assertTrue(any(a.id == advanced_id for a in self.repo.graph(self.graph_id).quiz_attempts))
+
     def test_failed_regeneration_keeps_the_existing_quiz(self):
         first = self.start()
         self.runtime.generate_closure_quiz.side_effect = ValueError("Cannot generate")
@@ -76,3 +87,34 @@ class QuizCacheTests(unittest.TestCase):
         cached = restarted.cached_quiz_questions(self.graph_id, self.topic_id, "en", len(first["questions"]))
         self.assertEqual([question.prompt for question in cached.questions], [question["prompt"] for question in first["questions"]])
         self.assertIsNone(restarted.cached_quiz_questions(self.graph_id, self.topic_id, "zh-CN", len(first["questions"])))
+
+    def test_modes_keep_independent_banks_sessions_and_regeneration(self):
+        basic = self.start()
+        advanced = self.start(quiz_mode="advanced")
+        self.assertEqual(advanced["quiz_mode"], "advanced")
+        self.assertNotEqual(advanced["questions"], basic["questions"])
+        self.assertEqual(self.start()["session_id"], basic["session_id"])
+        self.assertEqual(self.start(quiz_mode="advanced")["session_id"], advanced["session_id"])
+        new = self.start(quiz_mode="advanced", regenerate=True)
+        self.assertNotEqual(new["session_id"], advanced["session_id"])
+        self.assertEqual(self.start()["session_id"], basic["session_id"])
+        restarted = GraphRepository(self.repo._db_path)
+        self.assertEqual(restarted.cached_quiz_questions(self.graph_id, self.topic_id, "en", len(new["questions"]), "advanced").session_id, new["session_id"])
+
+    def test_advanced_attempt_neither_overwrites_basic_result_nor_changes_topic_state(self):
+        basic = self.start()
+        response = self.client.post(self.submit_url, json={"session_id": basic["session_id"], "answers": [
+            {"question_id": q["id"], "choice_index": 0} for q in basic["questions"]]})
+        self.assertEqual(response.status_code, 200, response.text)
+        basic_id = response.json()["attempt"]["id"]
+        advanced = self.start(quiz_mode="advanced")
+        response = self.client.post(self.submit_url, json={"session_id": advanced["session_id"], "answers": []})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertIsNone(response.json()["awarded_state"])
+        self.assertFalse(response.json()["attempt"]["closure_awarded"])
+        graph = self.repo.graph(self.graph_id)
+        self.assertEqual(next(t for t in graph.topics if t.id == self.topic_id).state, "solid")
+        self.assertEqual(response.json()["closure_status"]["latest_attempt"]["id"], basic_id)
+        self.assertEqual({a.quiz_mode for a in graph.quiz_attempts if a.topic_id == self.topic_id}, {"standard", "advanced"})
+        self.assertEqual(self.start(quiz_mode="advanced")["questions"], advanced["questions"])
+        self.assertEqual(self.runtime.generate_closure_quiz.await_count, 2)

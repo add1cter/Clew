@@ -52,7 +52,7 @@ class QuizService:
         ]
         latest_attempt = None
         for attempt in graph.quiz_attempts:
-            if attempt.topic_id == topic_id:
+            if attempt.topic_id == topic_id and attempt.quiz_mode == "standard":
                 latest_attempt = attempt
 
         return TopicClosureStatus(
@@ -63,7 +63,7 @@ class QuizService:
             latest_attempt=latest_attempt,
         )
 
-    def start_session(self, graph: StudyGraph, topic_id: str, question_count: int, *, questions: list[QuizQuestion], generator: str) -> TopicQuizSession:
+    def start_session(self, graph: StudyGraph, topic_id: str, question_count: int, *, questions: list[QuizQuestion], generator: str, quiz_mode: str = "standard") -> TopicQuizSession:
         topic_map = {topic.id: topic for topic in graph.topics}
         topic = topic_map.get(topic_id)
         if topic is None:
@@ -72,7 +72,7 @@ class QuizService:
             raise ValueError("question_count must be between 6 and 12")
 
         closure = self.build_closure_status(graph, topic_id)
-        if not closure.can_award_completion:
+        if quiz_mode == "standard" and not closure.can_award_completion:
             blocked_titles = [topic_map[item_id].title for item_id in closure.blocked_prerequisite_ids if item_id in topic_map]
             detail = ", ".join(blocked_titles[:6]) or "open prerequisites"
             raise ValueError(f"close prerequisite topics first: {detail}")
@@ -84,6 +84,7 @@ class QuizService:
             topic_id=topic_id,
             question_count=len(questions),
             language=graph.language,
+            quiz_mode=quiz_mode,
             questions=questions,
             closure_status=closure,
             generator=generator,
@@ -119,15 +120,18 @@ class QuizService:
                     explanation=question.explanation,
                     study_references=question.study_references,
                     topic_reference_fallback=question.topic_reference_fallback,
+                    skill=question.skill,
+                    source=question.source,
                 )
             )
         score = correct_count / max(1, len(session.questions))
         closure = self.build_closure_status(graph, session.topic_id)
         passed = score >= (pass_threshold if pass_threshold is not None else topic_pass_threshold(graph, session.topic_id))
-        closure_awarded = passed and closure.can_award_completion
-        awarded_state = "solid" if closure_awarded else ("needs_review" if not passed else None)
+        closure_awarded = session.quiz_mode == "standard" and passed and closure.can_award_completion
+        awarded_state = None if session.quiz_mode == "advanced" else ("solid" if closure_awarded else ("needs_review" if not passed else None))
         missed = [r.prompt for r in reviews if not r.was_correct]
-        previous_fails = max((a.fail_count for a in graph.quiz_attempts if a.topic_id == session.topic_id), default=0)
+        previous_fails = max((a.fail_count for a in graph.quiz_attempts
+                              if a.topic_id == session.topic_id and a.quiz_mode == session.quiz_mode), default=0)
         attempt = QuizAttempt(
             id=f"attempt_{uuid4().hex[:12]}",
             topic_id=session.topic_id,
@@ -137,6 +141,7 @@ class QuizService:
             closure_awarded=closure_awarded,
             missed_questions=missed,
             fail_count=previous_fails + (0 if passed else 1),
+            quiz_mode=session.quiz_mode,
         )
         return attempt, closure, awarded_state, reviews
 

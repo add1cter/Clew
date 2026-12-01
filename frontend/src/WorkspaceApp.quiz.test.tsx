@@ -162,6 +162,30 @@ it("submits the quiz session's graph, topic, session id and answers", async () =
   expect(JSON.parse(options.body)).toEqual({ session_id: "test", answers: [{ question_id: "q1", choice_index: 2 }] });
 });
 
+it("switches to advanced practice explicitly and regenerates in the same mode", async () => {
+  network.fetch.mockResolvedValueOnce(json({ session: quiz() }));
+  await act(async () => shell.topicDetails.startQuiz());
+  const advanced = { ...quiz("arithmetics", "advanced"), quiz_mode: "advanced" as const };
+  network.fetch.mockResolvedValueOnce(json({ session: advanced }));
+  await act(async () => dialogs.switchQuizMode!("advanced"));
+  expect(JSON.parse(network.fetch.mock.calls.at(-1)![1].body)).toMatchObject({ quiz_mode: "advanced", regenerate: false });
+  expect(dialogs.quizSession?.quiz_mode).toBe("advanced");
+  network.fetch.mockResolvedValueOnce(json({ session: { ...advanced, session_id: "replacement" } }));
+  await act(async () => dialogs.regenerateQuiz!());
+  expect(JSON.parse(network.fetch.mock.calls.at(-1)![1].body)).toMatchObject({ quiz_mode: "advanced", regenerate: true });
+});
+
+it("keeps the basic quiz and answers when advanced generation fails", async () => {
+  network.fetch.mockResolvedValueOnce(json({ session: quiz() }));
+  await act(async () => shell.topicDetails.startQuiz());
+  await act(async () => dialogs.setQuizAnswers({ q1: 2 }));
+  network.fetch.mockResolvedValueOnce(new Response(JSON.stringify({ detail: "No readable textbook" }), { status: 502 }));
+  await act(async () => dialogs.switchQuizMode!("advanced"));
+  expect(dialogs.quizSession?.session_id).toBe("test");
+  expect(dialogs.quizAnswers).toEqual({ q1: 2 });
+  expect(dialogs.quizError).toContain("No readable textbook");
+});
+
 it("closing a quiz while submission is pending does not restore its error or reviews", async () => {
   network.fetch.mockResolvedValueOnce(json({ session: quiz() }));
   await act(async () => shell.topicDetails.startQuiz());

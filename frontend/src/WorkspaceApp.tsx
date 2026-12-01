@@ -969,20 +969,22 @@ export default function WorkspaceApp({ chatgpt, ...preference }: { chatgpt: Chat
     }
   }
 
-  async function startQuiz(regenerate = false): Promise<void> {
+  async function startQuiz(regenerate = false, requestedMode?: "standard" | "advanced"): Promise<void> {
     if (!activeGraph || !selectedTopic) return;
-    const graphId = regenerate && quizSession ? quizSession.graph_id : activeGraph.graph_id;
-    const topicId = regenerate && quizSession ? quizSession.topic_id : selectedTopic.id;
+    const reuseSession = quizSession && (regenerate || requestedMode !== undefined);
+    const graphId = reuseSession ? quizSession.graph_id : activeGraph.graph_id;
+    const topicId = reuseSession ? quizSession.topic_id : selectedTopic.id;
+    const quizMode = requestedMode ?? (regenerate ? quizSession?.quiz_mode : undefined) ?? "standard";
     const requestId = ++quizRequestRef.current;
     setQuizLoading(true);
     setQuizError(null);
     setQuizSuccess(null);
-    if (!regenerate) setQuizReviews(null);
+    if (!quizSession) setQuizReviews(null);
     try {
       const response = await apiFetch(`${API_BASE}/api/v1/graphs/${graphId}/topics/${topicId}/quiz/start`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: data?.workspace.config.default_model ?? null, regenerate }),
+        body: JSON.stringify({ model: data?.workspace.config.default_model ?? null, regenerate, quiz_mode: quizMode }),
       });
       if (!response.ok) {
         throw new Error(await readErrorMessage(response, copy.errors.startQuiz));
@@ -1348,6 +1350,7 @@ export default function WorkspaceApp({ chatgpt, ...preference }: { chatgpt: Chat
           closureTestsEnabled,
           quizLoading,
           startQuiz,
+          startAdvancedQuiz: () => startQuiz(false, "advanced"),
           markTopicFinished,
         }}
         assistant={{
@@ -1516,6 +1519,7 @@ export default function WorkspaceApp({ chatgpt, ...preference }: { chatgpt: Chat
         quizLoading={quizLoading}
         submitQuiz={submitQuiz}
         regenerateQuiz={() => startQuiz(true)}
+        switchQuizMode={(mode) => startQuiz(false, mode)}
       />
     </div>
   );

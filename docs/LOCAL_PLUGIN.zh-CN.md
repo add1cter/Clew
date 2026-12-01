@@ -8,7 +8,7 @@ Clew Local 是本分支的自用 Codex 插件。它直接打开同一台电脑�
 
 ```powershell
 npm --prefix frontend run build:plugin
-.\.venv\Scripts\python plugins/clew-local/install.py --backend 'D:\Clew\Clew\resources\backend-1.1.1\ClewBackend.exe' --activate
+.\.venv\Scripts\python plugins/clew-local/install.py --backend 'D:\Clew\Clew\resources\backend-1.1.2\ClewBackend.exe' --activate
 ```
 
 请将后端路径改成自己的安装目录；必须使用包含本功能的新后端。默认数据库为 `%APPDATA%\clew\data\knowledge_graph.sqlite3`，可以用 `--db` 指定。不存在的数据库会明确报错，不会创建空地图替代。生成的自用市场和插件放在 `%LOCALAPPDATA%\ClewLocal`；其中只有运行路径和界面，没有登录凭据。

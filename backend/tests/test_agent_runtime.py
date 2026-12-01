@@ -72,7 +72,7 @@ class AgentRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(request["model"], "test-model")
         self.assertNotIn("reasoning", request)
         self.assertEqual({tool["name"] for tool in request["tools"] if tool["type"] == "function"},
-                         {"read_graph", "read_topic", "propose_ingest", "propose_expand", "ask_question", "present_quiz", "create_closure_quiz"})
+                         {"read_graph", "read_topic", "read_study_reference", "propose_ingest", "propose_expand", "ask_question", "present_quiz", "create_closure_quiz"})
         # Web search is always offered in chat; the model decides whether to use it.
         self.assertIn({"type": "web_search"}, request["tools"])
 
@@ -232,7 +232,7 @@ class AgentRuntimeTests(unittest.IsolatedAsyncioTestCase):
         quiz = await asyncio.wait_for(self.runtime.generate_closure_quiz(self.graph_id, "arithmetics", 6, None), 30)
         self.assertEqual(len(quiz.questions), 6)
         self.assertEqual(self.repo.quiz_session(quiz.session_id).questions[0].correct_choice_index, 1)
-        self.assertEqual([tool.get("name") for tool in self.peer.requests[0]["tools"]], ["create_closure_quiz", "read_graph", "read_topic"])
+        self.assertEqual({tool.get("name") for tool in self.peer.requests[0]["tools"]}, {"read_study_reference", "create_closure_quiz", "read_graph", "read_topic"})
         self.assertEqual(self.runtime.runs, {})
 
     async def test_missing_quiz_tool_result_fails_instead_of_fabricating_test(self):

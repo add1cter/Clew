@@ -339,20 +339,23 @@ async def start_topic_quiz(
             if not any(topic.id == topic_id for topic in graph.topics):
                 raise KeyError(topic_id)
             question_count = request.question_count or repository.current().workspace.config.quiz_question_count
-            session = None if request.regenerate else repository.latest_quiz_session_for_topic(graph_id, topic_id)
+            session = None if request.regenerate else repository.latest_quiz_session_for_topic(graph_id, topic_id, request.quiz_mode)
             if session is None or session.question_count != question_count or session.language != graph.language:
-                cached = None if request.regenerate else repository.cached_quiz_questions(graph_id, topic_id, graph.language, question_count)
+                cached = None if request.regenerate else repository.cached_quiz_questions(graph_id, topic_id, graph.language, question_count, request.quiz_mode)
                 if cached is not None:
                     config = repository.current().workspace.config
                     session = QuizService(runtime.settings, require_prerequisites=config.require_prerequisite_closure_for_completion).start_session(
-                        graph, topic_id, question_count, questions=cached.questions, generator=cached.generator)
+                        graph, topic_id, question_count, questions=cached.questions, generator=cached.generator, quiz_mode=request.quiz_mode)
                     repository.save_quiz_session(session, cache_questions=False)
                 else:
-                    session = await runtime.generate_closure_quiz(graph_id, topic_id, question_count, request.model)
+                    if request.quiz_mode == "advanced":
+                        session = await runtime.generate_closure_quiz(graph_id, topic_id, question_count, request.model, quiz_mode="advanced")
+                    else:
+                        session = await runtime.generate_closure_quiz(graph_id, topic_id, question_count, request.model)
                     # Also covers integrations that return a prepared session without persisting it.
                     repository.save_quiz_session(session)
             if request.regenerate:
-                repository.discard_other_quiz_sessions(graph_id, topic_id, session.session_id)
+                repository.discard_other_quiz_sessions(graph_id, topic_id, session.session_id, request.quiz_mode)
         session = session.model_copy(update={"questions": QuizService.attach_references(graph, topic_id, session.questions)})
         return QuizStartResponse(session=public_quiz(session)).model_dump(mode="json")
     except KeyError as exc:
@@ -436,7 +439,7 @@ def mark_topic_finished(
 
     updated_graph = next(item for item in workspace.workspace.graphs if item.graph_id == graph_id)
     closure_status = quiz_service.build_closure_status(updated_graph, topic_id)
-    attempt = next(item for item in updated_graph.quiz_attempts if item.topic_id == topic_id)
+    attempt = next(item for item in updated_graph.quiz_attempts if item.topic_id == topic_id and item.quiz_mode == "standard")
     repository.append_event(
         "graph.topic.mark_finished",
         {

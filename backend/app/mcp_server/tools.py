@@ -164,6 +164,7 @@ def _single_graph_context(
             if attempt.topic_id in topic_by_id
             else attempt.topic_id,
             "passed": attempt.passed,
+            "quiz_mode": attempt.quiz_mode,
             "score": round(attempt.score, 3),
             "closure_awarded": attempt.closure_awarded,
             "created_at": attempt.created_at.isoformat(),

@@ -449,6 +449,10 @@ export const APP_COPY_ZH_CN = {
     placeholderDescription: (title) => `由指向缺失笔记「${title}」的 Obsidian 链接生成的占位主题。`,
   },
   quiz: {
+    standard: "基础测验", advanced: "进阶练习", advancedTitle: "教材进阶练习",
+    advancedHelp: "教材案例改编，练习方法选择、计算、解释与纠错。记录成绩，不改变章节完成状态。",
+    adaptedFrom: "改编自", skills: { concept: "概念", method: "方法选择", calculation: "计算应用", interpretation: "结果解释", critique: "分析纠错" },
+    resultSummary: (correct, total) => `答对 ${correct} / ${total} 题`,
     regenerate: "重新出题", regenerating: "正在重新出题…",
     regenerateConfirm: "替换当前题目并清空已选答案？",
     regenerateAccept: "确认重新出题", keepQuestions: "保留原题",

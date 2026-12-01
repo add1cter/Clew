@@ -447,6 +447,10 @@ export const APP_COPY = {
     placeholderDescription: (title: string) => `Placeholder created from unresolved Obsidian link: ${title}`,
   },
   quiz: {
+    standard: "Basic test", advanced: "Advanced practice", advancedTitle: "Advanced textbook practice",
+    advancedHelp: "Adapted textbook cases: method, calculation, interpretation and critique. Scores are saved; topic completion stays unchanged.",
+    adaptedFrom: "Adapted from", skills: { concept: "Concept", method: "Method selection", calculation: "Calculation", interpretation: "Interpretation", critique: "Critique" },
+    resultSummary: (correct: number, total: number) => `${correct} / ${total} correct`,
     regenerate: "Generate new questions", regenerating: "Generating new questions…",
     regenerateConfirm: "Replace this quiz and clear selected answers?",
     regenerateAccept: "Replace questions", keepQuestions: "Keep current questions",

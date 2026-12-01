@@ -182,24 +182,27 @@ class GraphRepository:
                 ),
             )
             if cache_questions:
-                conn.execute("""INSERT INTO quiz_question_banks
+                table = "advanced_quiz_question_banks" if session.quiz_mode == "advanced" else "quiz_question_banks"
+                conn.execute(f"""INSERT INTO {table}
                     (graph_id,topic_id,language,question_count,created_at,payload_json) VALUES (?,?,?,?,?,?)
                     ON CONFLICT(graph_id,topic_id,language,question_count) DO UPDATE SET
                     created_at=excluded.created_at,payload_json=excluded.payload_json""",
                     (session.graph_id,session.topic_id,session.language,session.question_count,
                      session.created_at.isoformat(),session.model_dump_json()))
 
-    def cached_quiz_questions(self, graph_id: str, topic_id: str, language: str, count: int) -> TopicQuizSession | None:
+    def cached_quiz_questions(self, graph_id: str, topic_id: str, language: str, count: int, quiz_mode: str = "standard") -> TopicQuizSession | None:
+        table = "advanced_quiz_question_banks" if quiz_mode == "advanced" else "quiz_question_banks"
         with self._connect() as conn:
-            row = conn.execute("""SELECT payload_json FROM quiz_question_banks
+            row = conn.execute(f"""SELECT payload_json FROM {table}
                 WHERE graph_id=? AND topic_id=? AND language=? AND question_count=?""",
                 (graph_id, topic_id, language, count)).fetchone()
         return TopicQuizSession.model_validate_json(row["payload_json"]) if row else None
 
-    def discard_other_quiz_sessions(self, graph_id: str, topic_id: str, keep_session_id: str) -> None:
+    def discard_other_quiz_sessions(self, graph_id: str, topic_id: str, keep_session_id: str, quiz_mode: str = "standard") -> None:
         with self._connect() as conn:
-            conn.execute("DELETE FROM quiz_sessions WHERE graph_id=? AND topic_id=? AND session_id<>?",
-                         (graph_id, topic_id, keep_session_id))
+            conn.execute("""DELETE FROM quiz_sessions WHERE graph_id=? AND topic_id=? AND session_id<>?
+                AND COALESCE(json_extract(payload_json,'$.quiz_mode'),'standard')=?""",
+                         (graph_id, topic_id, keep_session_id, quiz_mode))
 
     def quiz_session(self, session_id: str) -> TopicQuizSession:
         with self._connect() as conn:
@@ -215,17 +218,18 @@ class GraphRepository:
             raise KeyError(session_id)
         return TopicQuizSession.model_validate_json(row["payload_json"])
 
-    def latest_quiz_session_for_topic(self, graph_id: str, topic_id: str) -> TopicQuizSession | None:
+    def latest_quiz_session_for_topic(self, graph_id: str, topic_id: str, quiz_mode: str = "standard") -> TopicQuizSession | None:
         with self._connect() as conn:
             row = conn.execute(
                 """
                 SELECT payload_json
                 FROM quiz_sessions
                 WHERE graph_id = ? AND topic_id = ?
+                    AND COALESCE(json_extract(payload_json,'$.quiz_mode'),'standard') = ?
                 ORDER BY created_at DESC
                 LIMIT 1
                 """,
-                (graph_id, topic_id),
+                (graph_id, topic_id, quiz_mode),
             ).fetchone()
         if row is None:
             return None
@@ -483,10 +487,13 @@ class GraphRepository:
         if topic is None:
             raise ValueError(f"topic {attempt.topic_id} not found")
 
-        graph.quiz_attempts = [item for item in graph.quiz_attempts if item.topic_id != attempt.topic_id]
+        graph.quiz_attempts = [item for item in graph.quiz_attempts
+                              if item.topic_id != attempt.topic_id or item.quiz_mode != attempt.quiz_mode]
         graph.quiz_attempts.append(attempt)
 
-        if awarded_state is not None:
+        if attempt.quiz_mode == "advanced":
+            pass  # Practice records evidence without promoting or demoting mastery.
+        elif awarded_state is not None:
             topic.state = awarded_state
         elif not attempt.passed:
             topic.state = "needs_review"
@@ -542,7 +549,7 @@ class GraphRepository:
             stack.extend(parents_by_child.get(current_topic_id, []))
 
         topic_map = {item.id: item for item in graph.topics}
-        graph.quiz_attempts = [item for item in graph.quiz_attempts if item.topic_id not in visited]
+        graph.quiz_attempts = [item for item in graph.quiz_attempts if item.topic_id not in visited or item.quiz_mode == "advanced"]
         for current_topic_id in topic_ids_to_close:
             current_topic = topic_map.get(current_topic_id)
             if current_topic is None:

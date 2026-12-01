@@ -9,6 +9,14 @@ const topics = [
   { id: "independent" },
 ] as Topic[];
 
+it("keeps advanced practice separate from the latest completion result", () => {
+  const graph = { topics: [{ id: "t", state: "solid" }], edges: [], quiz_attempts: [
+    { id: "basic", topic_id: "t", passed: true, created_at: "2026-11-30T00:00:00Z" },
+    { id: "practice", topic_id: "t", quiz_mode: "advanced", passed: false, created_at: "2026-12-01T00:00:00Z" },
+  ] } as unknown as GraphEnvelope;
+  expect(computeClosureStatus(graph, "t")?.latest_attempt?.id).toBe("basic");
+});
+
 it("allows completion without closing prerequisite topics when that policy is disabled", () => {
   const graph = { topics: [{ id: "foundation", state: "not_started" }, { id: "dependent", state: "not_started" }],
     edges: [{ id: "dependency", source_topic_id: "foundation", target_topic_id: "dependent", relation: "requires" }],
